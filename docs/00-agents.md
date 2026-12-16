@@ -2,7 +2,7 @@
 
 This repo builds one agent three times, from least to most abstraction. All three use the same
 tools, system prompt, iteration limit and evals, so any difference between them comes from how
-they are built, not from what they know. How to run each one: README, "Run the agents".
+they are built, not from what they know. How to run each one: [reference.md, "Run the agents"](reference.md#5-run-the-agents).
 
 | File | Name means | What you learn from it |
 |---|---|---|

@@ -1,8 +1,8 @@
 # 01 - Security: what is in place now
 
 **Status: implemented and on by default.** Secure mode with Keycloak issuing the MCP tokens is
-the default; plain mode switches it all off. How to set up and switch modes: README, "Security
-modes". Step-by-step message flow with diagrams: [02-current-flow.md](02-current-flow.md).
+the default; plain mode switches it all off. How to set up and switch modes: [reference.md, "Security
+modes"](reference.md#4-security-modes). Step-by-step message flow with diagrams: [02-current-flow.md](02-current-flow.md).
 What is not covered: the last section but one.
 
 ## 1. The two modes
