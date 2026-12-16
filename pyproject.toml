@@ -2,7 +2,7 @@
 name = "agentic-ai-local"
 version = "0.1.0"
 description = "Incident-triage agent teaching LangGraph, fully local (Ollama + Qdrant + MCP)"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 # Exact pins (versions checked on PyPI 2026-10-10). langchain-mcp-adapters is archived; MCP client support now lives in langchain[mcp] (needs fastmcp).
 dependencies = [
     "langgraph==1.2.14",

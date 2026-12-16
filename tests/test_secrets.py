@@ -107,3 +107,40 @@ def test_status_flags_a_certificate_that_needs_renewal(ds, monkeypatch, capsys):
     monkeypatch.setattr(ds, "RENEW_BEFORE", ds.dt.timedelta(days=400))   # everything is "due"
     assert ds.status() == 1
     assert "RENEW" in capsys.readouterr().out
+
+
+def test_certificates_pass_strict_tls_verification(ds):
+    """Python 3.13+ verifies with VERIFY_X509_STRICT, which needs the key identifiers."""
+    import ssl
+    from cryptography import x509
+    ds.make_all()
+    ctx = ssl.create_default_context(cafile=ds.OUT / "ca.crt")
+    assert ctx.verify_flags & ssl.VERIFY_X509_STRICT
+    ca = ds.load_cert("ca.crt")
+    for service in ds.SERVICES:
+        cert = ds.load_cert(f"{service}.crt")
+        aki = cert.extensions.get_extension_for_class(x509.AuthorityKeyIdentifier).value
+        ski = ca.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value
+        assert aki.key_identifier == ski.digest
+
+
+def test_certificates_without_key_identifiers_are_reissued(ds):
+    """Secrets made by an older version of the script (no key identifiers) get replaced."""
+    from cryptography import x509
+    real_add = x509.CertificateBuilder.add_extension
+
+    def without_key_ids(self, ext, critical):
+        if isinstance(ext, (x509.SubjectKeyIdentifier, x509.AuthorityKeyIdentifier)):
+            return self
+        return real_add(self, ext, critical)
+
+    # A separate MonkeyPatch: undoing the fixture's one would also point OUT back at secrets/.
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(x509.CertificateBuilder, "add_extension", without_key_ids)
+        ds.make_all()
+    before = snapshot(ds)
+    ds.make_all()
+    after = snapshot(ds)
+    assert after["ca.crt"] != before["ca.crt"]
+    assert all(after[f"{s}.crt"] != before[f"{s}.crt"] for s in ds.SERVICES)
+    assert (ds.OUT / ds.RESTART_MARKER).exists()

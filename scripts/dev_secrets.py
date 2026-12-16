@@ -86,6 +86,8 @@ def make_ca():
                                          content_commitment=False, key_encipherment=False,
                                          data_encipherment=False, key_agreement=False,
                                          encipher_only=False, decipher_only=False), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),
+                           critical=False)
             .sign(key, hashes.SHA256()))
     write("ca.key", pem_key(key), mode=0o600)
     write("ca.crt", cert.public_bytes(serialization.Encoding.PEM))
@@ -104,6 +106,12 @@ def make_server_cert(service: str, names: list[str], ca_key, ca_cert) -> None:
             .not_valid_before(now).not_valid_after(now + dt.timedelta(days=CERT_DAYS))
             .add_extension(x509.SubjectAlternativeName(sans), critical=False)
             .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]),
+                           critical=False)
+            # Key identifiers: Python 3.13+ verifies with VERIFY_X509_STRICT, which rejects a
+            # certificate without an Authority Key Identifier.
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),
+                           critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
                            critical=False)
             .sign(ca_key, hashes.SHA256()))
     write(f"{service}.key", pem_key(key))
@@ -126,6 +134,18 @@ def days_left(name: str) -> float:
 
 def needs_renewal(name: str) -> bool:
     return not (OUT / name).exists() or days_left(name) * 86400 < RENEW_BEFORE.total_seconds()
+
+
+def has_key_ids(name: str, *extensions) -> bool:
+    """False for a certificate from an older version of this script, made without the key
+    identifiers that strict verification (Python 3.13+) requires: it gets re-issued."""
+    cert = load_cert(name)
+    for ext in extensions:
+        try:
+            cert.extensions.get_extension_for_class(ext)
+        except x509.ExtensionNotFound:
+            return False
+    return True
 
 
 def signed_by(name: str, ca_cert: x509.Certificate) -> bool:
@@ -154,9 +174,12 @@ def make_all(rotate: bool = False) -> None:
 
     # The CA: reuse it unless it is missing, incomplete or about to expire.
     have_ca = (OUT / "ca.crt").exists() and (OUT / "ca.key").exists()
-    new_ca = not have_ca or needs_renewal("ca.crt")
+    ca_outdated = have_ca and not has_key_ids("ca.crt", x509.SubjectKeyIdentifier)
+    new_ca = not have_ca or ca_outdated or needs_renewal("ca.crt")
     if new_ca:
-        if have_ca:
+        if ca_outdated:
+            replaced.append("ca.crt (no key identifier)")
+        elif have_ca:
             replaced.append("ca.crt (CA near expiry)")
         elif "ca.crt" not in replaced:
             created.append("ca.crt")
@@ -170,7 +193,8 @@ def make_all(rotate: bool = False) -> None:
     for service, names in SERVICES.items():
         crt, key = f"{service}.crt", f"{service}.key"
         stale = (new_ca or needs_renewal(crt) or not (OUT / key).exists()
-                 or not signed_by(crt, ca_cert))
+                 or not signed_by(crt, ca_cert)
+                 or not has_key_ids(crt, x509.AuthorityKeyIdentifier))
         if stale:
             existed = (OUT / crt).exists()
             make_server_cert(service, names, ca_key, ca_cert)

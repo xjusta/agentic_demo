@@ -218,6 +218,13 @@ updating pins, except one accepted:
   server here and makes no outbound TLS connections (reason in `.grype.yaml`).
 - **Ollama, Qdrant:** no new Critical findings.
 
+Python 3.14 (2026-12-16): both Python images moved from `python:3.12-slim-trixie` to
+`python:3.14-slim-trixie` (3.14.11). Python 3.12 has only received security fixes since April 2025;
+3.14 still gets bug fixes. `.python-version` pins 3.14 for local runs and CI too, so tests run on
+the same minor version as the containers. 3.15 was not chosen: several dependencies (`ormsgpack`,
+`pyyaml`, `uuid-utils`, `websockets`, `zstandard`) have no 3.15 wheels yet, and the slim images
+have no compiler to build them.
+
 **Why not Trivy.** Trivy is the usual scanner, but its release pipeline was compromised in March
 2026 (CVE-2026-33634, advisory GHSA-69fq-xp46-6x23): malicious v0.69.4 binaries and
 v0.69.5/0.69.6 Docker Hub images, and an attempted v0.70.0. Anchore's Syft and Grype do the same

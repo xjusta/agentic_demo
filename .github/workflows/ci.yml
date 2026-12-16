@@ -19,7 +19,7 @@ jobs:
           fetch-depth: 0              # the secret scan reads the whole history
           persist-credentials: false
       - name: Install uv
-        run: pipx install uv==0.11.26
+        run: pipx install uv==0.13.16
       - name: "Tests (the live Keycloak tests skip, no stack here)"
         run: uv sync --frozen && uv run pytest
       - name: Compose config for every mode, and Dockerfile lint
