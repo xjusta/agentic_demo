@@ -9,7 +9,7 @@ tools: `get_pipeline_status` (mocked CI status) and `search_runbooks` (search ov
 runbooks). The same agent is built three times: a hand-rolled loop, an explicit LangGraph graph
 and a one-call prebuilt agent.
 
-> **Start with [WALKTHROUGH.md](WALKTHROUGH.md).** This repo is a self-paced, hands-on course.
+> **Start with [docs/walkthrough.md](docs/walkthrough.md).** This repo is a self-paced, hands-on course.
 > It assumes **no knowledge of AI**: models, embeddings, RAG, tools, agents, MCP and LangGraph
 > are all explained from scratch. It does assume basic Docker and Compose, enough Python to read
 > a function, and everyday DevOps (CI pipelines, deployments). The walkthrough tells you what to
@@ -17,8 +17,11 @@ and a one-call prebuilt agent.
 
 ## Quick start
 
-You need Docker with Compose, [uv](https://docs.astral.sh/uv/) 0.13.16 or newer, `make`, about
-6 GB of disk and 8 GB of RAM. No GPU needed.
+**Linux, or Windows with WSL2.** This is a Linux-based demo; macOS and plain Windows terminals
+are not supported. You need Docker Engine with Compose, [uv](https://docs.astral.sh/uv/)
+0.13.16 or newer, `make` and `git`, about 6 GB of disk and 8 GB of RAM. No GPU needed. Step by
+step installation, WSL2 included:
+[docs/reference.md, section 2](docs/reference.md#2-prerequisites-and-installing-the-tools).
 
 ```
 make start MODE=plain                  # first run: 10 to 30 minutes, mostly downloads
@@ -44,7 +47,7 @@ APPROVE=true` asks you before each tool call. Details:
 
 | Doc | What it is for |
 |---|---|
-| [WALKTHROUGH.md](WALKTHROUGH.md) | **Start here.** The learning path: every step in order, with exercises |
+| [docs/walkthrough.md](docs/walkthrough.md) | **Start here.** The learning path: every step in order, with exercises |
 | [docs/reference.md](docs/reference.md) | Look things up: every command and switch, configuration, troubleshooting |
 | [docs/00-agents.md](docs/00-agents.md) | The three agents (loop, graph, prebuilt), the MCP tool server, and what tuning taught us |
 | [docs/01-security.md](docs/01-security.md) | The two modes, each security layer, Keycloak, secrets, scanning, what is not covered |

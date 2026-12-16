@@ -16,12 +16,15 @@ basics of CI/CD (pipelines, stages, deployments). **You need no knowledge of AI.
 is explained the first time it appears, and the [glossary](#glossary) at the end collects them
 all.
 
+**What you need to run it:** Linux, or Windows with WSL2. Step 0.1 shows how to install
+everything, WSL2 included.
+
 **Time:** about 30 minutes for setup (most of it is downloading), then 15 to 30 minutes per part.
 You can stop after any part. Stopping and starting again is in [Part 12](#part-12-stop-clean-up-come-back).
 
 **Commands:** all commands run from the repository's root folder. A line starting with `#` is a
 comment, not something to type. Every command, switch and default is listed in
-[docs/reference.md](docs/reference.md); this guide only shows what each step needs.
+[reference.md](reference.md); this guide only shows what each step needs.
 
 ---
 
@@ -46,33 +49,45 @@ comment, not something to type. Every command, switch and default is listed in
 
 ## Part 0: Set up
 
-### Step 0.1: Check your tools
+### Step 0.1: Install the tools
 
-**Why:** the setup needs these programs. A missing one gives a confusing error later.
+**Why:** the setup needs Docker, uv, make and git. A missing tool gives a confusing error later,
+so check them all before you start.
 
-**Do:**
+**This is a Linux demo.** It runs on Linux, or on Windows through **WSL2** (Windows Subsystem for
+Linux: a real Linux inside Windows). macOS and plain Windows terminals (PowerShell, cmd) are not
+supported. On Windows, do every step of this guide in the Ubuntu (WSL) terminal.
+
+**Do:** follow [reference, section 2](reference.md#2-prerequisites-and-installing-the-tools)
+step by step. It covers:
+- **Windows only:** WSL2 with Ubuntu 24.04, its memory limit, and systemd.
+- Docker Engine with the Compose plugin, and running it without `sudo`.
+- `make`, `git`, `curl`, `python3`.
+- `uv` 0.13.16 or newer.
+- Optionally, an NVIDIA GPU.
+
+Then check:
 ```
-docker --version
+docker run --rm hello-world
 docker compose version
 uv --version
 make --version
 git --version
+free -g
 ```
 
-**You should see:** a version number from each. If one fails:
-- Docker or Compose: install Docker Desktop (Windows, macOS) or Docker Engine (Linux). On Linux
-  your user must be in the `docker` group: `docker ps` must work without `sudo`.
-- `uv`: the Python package manager this repo uses. Install it from https://docs.astral.sh/uv/;
-  you need version 0.13.16 or newer (`uv self update` upgrades it). You don't need to install
-  Python yourself: uv downloads the exact version the repo pins.
-- `make`: `sudo apt install make` on Debian or Ubuntu (WSL included).
-
-You also need about 6 GB of free disk space and 8 GB of RAM or more.
+**You should see:**
+- `Hello from Docker!`, without `sudo`.
+- A version number from each of the other tools; uv must be 0.13.16 or newer.
+- 8 or more under `total` on the `Mem:` line of `free -g`. On WSL, that is the memory WSL got,
+  not your whole machine's.
 
 ### Step 0.2: Get the code
 
-**Do:**
+**Do:** clone into your Linux home folder. On WSL, never under `/mnt/c/...`: file permissions
+don't work there, and the secret files in Part 8 need them.
 ```
+mkdir -p ~/projects && cd ~/projects
 git clone <this repository's URL>
 cd <the folder it created>
 uv sync
@@ -110,7 +125,7 @@ The first run takes 10 to 30 minutes, mostly downloading. Later runs take second
 4. `make ingest`: loaded the runbooks from `data/corpus/` into a database (Part 3).
 
 `MODE=plain` picked the mode. The other switch, `GPU=true`, comes in Part 11. All the details
-of `make start`: [reference, section 3](docs/reference.md#3-set-up-and-start).
+of `make start`: [reference, section 3](reference.md#3-set-up-and-start).
 
 ### Step 0.4: Look at what is running
 
@@ -628,7 +643,7 @@ container runs the same code with the same settings from `.env`. That's how you'
 | Approve tool calls | not available | `make run AGENT=graph APPROVE=true Q="..."` | not available |
 
 The same table, with the commands without `make`, is in
-[reference, section 5](docs/reference.md#5-run-the-agents).
+[reference, section 5](reference.md#5-run-the-agents).
 
 **Check yourself:** the scores were graph 8/8, loop 7/8, prebuilt 7/8. Which agent is best?
 
@@ -811,7 +826,7 @@ make scan                  # checks those lists for known vulnerabilities (CVEs)
 ```
 
 **You should see:** all pass. `make sbom` and `make scan` take a few minutes and need several GB
-of disk. What each one checks: [reference, section 7](docs/reference.md#7-tests-checks-and-supply-chain-scan).
+of disk. What each one checks: [reference, section 7](reference.md#7-tests-checks-and-supply-chain-scan).
 
 **What happened:** CI (`.github/workflows/ci.yml`) runs the same commands on every push.
 Accepted findings, each with a reason, are in `.grype.yaml`. The AI models are checked the same
@@ -863,8 +878,8 @@ tells you which one that is. In a new terminal, load `.env` before any direct `u
 **Done for good:** `make clean` also deletes the models and the vector data (about 2.3 GB to
 download again).
 
-Something broken? See [reference, section 11, "Troubleshooting"](docs/reference.md#11-troubleshooting).
-More on state and secrets: [reference, section 12](docs/reference.md#12-state-and-teardown).
+Something broken? See [reference, section 11, "Troubleshooting"](reference.md#11-troubleshooting).
+More on state and secrets: [reference, section 12](reference.md#12-state-and-teardown).
 
 ### Where to go next
 
