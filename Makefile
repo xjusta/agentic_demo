@@ -106,14 +106,25 @@ ingest:        ## chunk, embed and load data/corpus into the vector DB
 mcp:           ## run the MCP server natively (instead of the container) on 127.0.0.1:8000
 	PYTHONPATH=src uv run python -m mcp_server.server
 
-run: $(NEEDS_SECRETS) ## ask one agent one question, natively: make run [AGENT=loop|graph|prebuilt] Q="..."
-	PYTHONPATH=src uv run python -m agent.$(or $(AGENT),loop) $(Q)
+# The three agents (docs/00): AGENT=loop|graph|prebuilt, default loop. APPROVE=true (graph only)
+# asks you before every tool call.
+AGENTS := loop graph prebuilt
+AGENT_NAME = $(or $(AGENT),loop)
+CHECK_AGENT = $(if $(filter $(AGENT_NAME),$(AGENTS)),,$(error Unknown AGENT '$(AGENT)'. Use loop, graph or prebuilt))
+CHECK_APPROVE = $(if $(filter true,$(APPROVE)),$(if $(filter graph,$(AGENT_NAME)),,$(error APPROVE=true needs AGENT=graph: only the graph agent has the approval step)))
+
+run: $(NEEDS_SECRETS) ## ask one agent one question, natively: make run [AGENT=loop|graph|prebuilt] [APPROVE=true] Q="..."
+	$(CHECK_AGENT)
+	$(CHECK_APPROVE)
+	PYTHONPATH=src uv run python -m agent.$(AGENT_NAME) $(if $(filter true,$(APPROVE)),--approve) $(Q)
 
 run-container: $(NEEDS_SECRETS) ## same, but the agent runs in a container: make run-container AGENT=graph Q="..."
-	$(COMPOSE) run --rm --build agent python -m agent.$(or $(AGENT),loop) $(Q)
+	$(CHECK_AGENT)
+	$(COMPOSE) run --rm --build agent python -m agent.$(AGENT_NAME) $(Q)
 
 eval: $(NEEDS_SECRETS) ## run the evals against one agent: make eval AGENT=loop|graph|prebuilt
-	PYTHONPATH=src uv run python evals/run_evals.py $(or $(AGENT),loop)
+	$(CHECK_AGENT)
+	PYTHONPATH=src uv run python evals/run_evals.py $(AGENT_NAME)
 
 clean:         ## stop containers AND delete volumes (models + vector data)
 	$(COMPOSE) down --volumes --remove-orphans

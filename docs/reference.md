@@ -105,23 +105,35 @@ order (`make down` must still see the old `.env`). What each mode protects, and 
 
 ## 5. Run the agents
 
-Three agents with the same tools, prompt and evals (what each one teaches:
-[00-agents.md](00-agents.md)). Pick one with `AGENT=loop|graph|prebuilt`; the default is `loop`.
+The same agent, built three ways, with the same tools, prompt, iteration limit and evals. What
+each one teaches: [00-agents.md](00-agents.md).
 
-| What | Command |
-|---|---|
-| Ask one question, natively | `make run AGENT=graph Q="Why did build-api fail?"` |
-| Same, with the agent in a container | `make run-container AGENT=graph Q="..."` |
-| Run the 8 evals | `make eval AGENT=graph` |
-| Human approval before each tool call (graph only, natively) | `PYTHONPATH=src uv run python -m agent.graph --approve "Why did build-api fail?"` |
+| `AGENT=` | File | How it is built | Use it to |
+|---|---|---|---|
+| `loop` (default) | `src/agent/loop.py` | a plain `for` loop, no framework | see what an agent is; debug when a framework agent misbehaves |
+| `graph` | `src/agent/graph.py` | an explicit LangGraph graph (nodes and edges) | learn LangGraph; add your own steps, such as approval |
+| `prebuilt` | `src/agent/prebuilt.py` | one call, `create_agent(...)`, builds the graph for you | write an ordinary agent with the least code |
 
-`make` loads `.env` for you; a direct `uv run` does not. Before any direct command, load it once
-in that terminal: `set -a; source .env; set +a` (otherwise you get a missing `CHAT_MODEL` error).
-Any agent runs directly the same way: `PYTHONPATH=src uv run python -m agent.loop "..."`.
-In secure mode the agents fetch their Keycloak tokens themselves, also in a direct `uv run`.
+Every agent is used the same way; only `AGENT=` changes:
 
-The approval demo pauses before each tool call and asks `Approve? [y/N]`. It needs a keyboard,
-so it does not run through `make run-container`.
+| What | `loop` | `graph` | `prebuilt` |
+|---|---|---|---|
+| Ask one question | `make run Q="..."` | `make run AGENT=graph Q="..."` | `make run AGENT=prebuilt Q="..."` |
+| Same, agent in a container | `make run-container Q="..."` | `make run-container AGENT=graph Q="..."` | `make run-container AGENT=prebuilt Q="..."` |
+| Run the 8 evals | `make eval` | `make eval AGENT=graph` | `make eval AGENT=prebuilt` |
+| Approve each tool call first | not available | `make run AGENT=graph APPROVE=true Q="..."` | not available |
+
+- `make run` without `AGENT=` runs `loop`; without `Q=` it asks a built-in question. An unknown
+  `AGENT` stops with the list of valid names.
+- Every run prints `tools: [...]` (the tools the agent called, in order) and then the answer.
+- `APPROVE=true` pauses before each tool call and asks `Approve? [y/N]`. It needs a keyboard, so
+  it works with `make run` only, not with `make run-container` or `make eval`.
+- In secure mode every agent fetches its own Keycloak token, natively and in a container.
+
+Without `make`: `make` loads `.env` for you, a direct command does not. Load it once in that
+terminal with `set -a; source .env; set +a` (otherwise you get a missing `CHAT_MODEL` error), then
+`PYTHONPATH=src uv run python -m agent.<loop|graph|prebuilt> "question"`. The graph agent takes
+`--approve` before the question.
 
 Optional: `make mcp` runs the MCP tool server natively instead of in its container (stop the
 container first, both use port 8000).
@@ -172,7 +184,7 @@ every push and pull request. Accepted scan findings, with reasons and a review d
 | `make pull-models` | downloads the models, checks `models.lock` | `CHAT_MODEL`, `EMBED_MODEL` |
 | `make pin-models` | records the installed models in `models.lock` | |
 | `make ingest` | loads `data/corpus/` into Qdrant (replaces what was there) | |
-| `make run` | asks one agent one question | `AGENT`, `Q` |
+| `make run` | asks one agent one question | `AGENT`, `Q`, `APPROVE` |
 | `make run-container` | the same, with the agent in a container | `AGENT`, `Q` |
 | `make eval` | runs the 8 eval questions | `AGENT` |
 | `make mcp` | runs the tool server natively (stop its container first) | |
@@ -197,6 +209,7 @@ Set a switch on the command line (`make run AGENT=graph`), or as a line in `.env
 | `GPU` | `true`, `false` | `false` | `start`, `mode`, `up`; kept in `.env` |
 | `AGENT` | `loop`, `graph`, `prebuilt` | `loop` | `run`, `run-container`, `eval` |
 | `Q` | any question, in quotes | a built-in question | `run`, `run-container` |
+| `APPROVE` | `true` | off | `run` with `AGENT=graph`: asks before every tool call |
 | `CHAT_MODEL` | an Ollama model tag | `llama3.2:3b` | the agents, `pull-models` |
 | `EMBED_MODEL` | an Ollama embedding model | `nomic-embed-text` | RAG, `pull-models`; run `make ingest` after a change |
 | `OLLAMA_MEM_LIMIT` | a Docker memory size | `8g` | the `ollama` container |
@@ -204,7 +217,7 @@ Set a switch on the command line (`make run AGENT=graph`), or as a line in `.env
 | `SCAN_FAIL_ON` | `negligible`, `low`, `medium`, `high`, `critical` | `critical` | `scan` |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING` | `INFO` | `ingest`, `mcp` |
 
-Command-line flag: `--approve` on `python -m agent.graph` asks before every tool call
+Without `make`, the graph agent's `--approve` flag does what `APPROVE=true` does
 ([section 5](#5-run-the-agents)).
 
 ## 10. Configuration

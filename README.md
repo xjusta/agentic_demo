@@ -26,6 +26,20 @@ make run Q="Why did build-api fail?"   # ask the agent a question
 make down                              # stop; models and data are kept
 ```
 
+## The three agents
+
+Pick one with `AGENT=`; everything else stays the same.
+
+| `AGENT=` | Built as | Ask a question | Run the evals |
+|---|---|---|---|
+| `loop` (default) | a plain loop, no framework | `make run Q="..."` | `make eval` |
+| `graph` | an explicit LangGraph graph | `make run AGENT=graph Q="..."` | `make eval AGENT=graph` |
+| `prebuilt` | one `create_agent(...)` call | `make run AGENT=prebuilt Q="..."` | `make eval AGENT=prebuilt` |
+
+`make run-container` runs any of them in a container instead, and `make run AGENT=graph
+APPROVE=true` asks you before each tool call. Details:
+[docs/reference.md, section 5](docs/reference.md#5-run-the-agents).
+
 ## Documentation
 
 | Doc | What it is for |

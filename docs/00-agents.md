@@ -102,7 +102,8 @@ streaming of each step, human approval before a tool runs, and branching.
 
 ### Human approval (built)
 
-`graph.py --approve` pauses before every tool call and asks `Approve? [y/N]`.
+`make run AGENT=graph APPROVE=true` (or `graph.py --approve` directly) pauses before every tool
+call and asks `Approve? [y/N]`.
 `build_graph(tools, human_approval=True)` adds one node, `approve`, between `model` and `tools`,
 and compiles the graph with an in-memory checkpointer (`InMemorySaver`):
 

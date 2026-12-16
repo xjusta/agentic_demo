@@ -447,6 +447,9 @@ role and rules. The **prompt** is everything the model receives.
 
 ### Step 5.2: Watch it choose tools
 
+`make run` without `AGENT=` runs this loop agent; `make run AGENT=loop` is the same thing. Parts 7
+and later use `AGENT=` to pick the other two agents.
+
 **Do:** run each question and compare the `tools:` line:
 ```
 make run Q="Is nightly-tests passing?"
@@ -550,9 +553,9 @@ smarter; it makes it easier to extend.
 
 ### Step 7.2: Approve each tool call by hand
 
-**Do:** (with `.env` loaded, see Step 3.3)
+**Do:**
 ```
-PYTHONPATH=src uv run python -m agent.graph --approve "Why did build-api fail?"
+make run AGENT=graph APPROVE=true Q="Why did build-api fail?"
 ```
 When it asks `Approve? [y/N]`, type `y`. Run it again and type `n` each time it asks.
 
@@ -560,7 +563,7 @@ When it asks `Approve? [y/N]`, type `y`. Run it again and type `n` each time it 
 - **With `y`:** the normal answer.
 - **With `n`:** the model may ask again, then answers that it doesn't have the information.
 
-**What happened:** the `--approve` switch adds one node, `approve`, between `model` and `tools`.
+**What happened:** `APPROVE=true` adds one node, `approve`, between `model` and `tools`.
 It calls `interrupt()`, which pauses the graph and saves its state. Your answer resumes it. That
 is how you'd put a human in front of a tool that changes something, such as restarting a
 deployment. `docs/00-agents.md`, section 4, has the details.
@@ -575,6 +578,67 @@ make run AGENT=prebuilt Q="Why did build-api fail?"
 **What happened:** `create_agent(model, tools, system_prompt=...)` builds the graph from Step
 7.1 for you, in one line. Use it for ordinary agents, and `graph.py` when you need a custom step
 such as approval.
+
+### Step 7.4: Compare all three
+
+**Why:** the three agents share the same model, tools, prompt and limit. So any difference you
+measure comes from how they're built, or from chance.
+
+**Do:**
+1. Ask each agent the same two-tool question:
+   ```
+   make run AGENT=loop     Q="deploy-web failed. Which stage failed, and how do I roll back?"
+   make run AGENT=graph    Q="deploy-web failed. Which stage failed, and how do I roll back?"
+   make run AGENT=prebuilt Q="deploy-web failed. Which stage failed, and how do I roll back?"
+   ```
+2. Run the evals twice for each agent, and write the scores down:
+   ```
+   make eval AGENT=loop
+   make eval AGENT=graph
+   make eval AGENT=prebuilt
+   ```
+   | Agent | Run 1 | Run 2 |
+   |---|---|---|
+   | loop | | |
+   | graph | | |
+   | prebuilt | | |
+3. Run one agent in a container instead of on your machine:
+   ```
+   make run-container AGENT=prebuilt Q="Why did build-api fail?"
+   ```
+
+**You should see:**
+- **Step 1:** all three call `['get_pipeline_status', 'search_runbooks']`, with differently
+  worded answers.
+- **Step 2:** scores between about 6/8 and 8/8 for every agent, changing between runs.
+- **Step 3:** the same kind of answer. The first run builds the agent's image, which takes a
+  minute.
+
+**What happened:** the frameworks didn't make the agent smarter or worse. They change how much
+code you write and what you can add, such as the approval step that only `graph` has. The
+container runs the same code with the same settings from `.env`. That's how you'd ship an agent.
+
+**Using each agent, from now on.** Only `AGENT=` changes:
+
+| What | `loop` | `graph` | `prebuilt` |
+|---|---|---|---|
+| Ask one question | `make run Q="..."` | `make run AGENT=graph Q="..."` | `make run AGENT=prebuilt Q="..."` |
+| Same, in a container | `make run-container Q="..."` | `make run-container AGENT=graph Q="..."` | `make run-container AGENT=prebuilt Q="..."` |
+| Run the evals | `make eval` | `make eval AGENT=graph` | `make eval AGENT=prebuilt` |
+| Approve tool calls | not available | `make run AGENT=graph APPROVE=true Q="..."` | not available |
+
+The same table, with the commands without `make`, is in
+[reference, section 5](docs/reference.md#5-run-the-agents).
+
+**Check yourself:** the scores were graph 8/8, loop 7/8, prebuilt 7/8. Which agent is best?
+
+<details><summary>Answer</summary>
+
+None, on this evidence. The difference is one question, and a single agent moves by one or two
+questions between runs. To tell agents apart you'd need many more runs and questions. Choose by
+what you need to build instead: `prebuilt` for an ordinary agent, `graph` for custom steps, and
+`loop` to understand or debug.
+</details>
 
 **Check yourself:** an agent built with LangGraph gives wrong answers. What do you run first?
 
