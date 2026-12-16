@@ -4,6 +4,10 @@
 # (cap_drop: [ALL]), and the kernel refuses to start a binary that asks for one it cannot get
 # ("exec: operation not permitted"). We listen on 8080/8443 and need no capability, so copy the
 # binary: a copy does not carry the capability attribute.
-# caddy:2.11.6-alpine
-FROM caddy@sha256:d44355d3c2149dc580ce2cac735955d1c08d3d00882c30489c241aa51a5c10d9
+# caddy:2.11.9-alpine
+FROM caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 RUN cp /usr/bin/caddy /usr/bin/caddy.copy && mv /usr/bin/caddy.copy /usr/bin/caddy
+# The pinned image ships zlib 1.3.2 (CVE-2026-4738, Critical); Alpine has the fix. Caddy itself is
+# a static Go binary and does not use it, but apk and curl in the image do. Drop this line once
+# the upstream image includes zlib 1.4.
+RUN apk upgrade --no-cache zlib

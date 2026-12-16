@@ -1,6 +1,6 @@
 # Build context is the repo root (compose.yaml sets it), so this can read pyproject.toml/uv.lock.
 # python:3.12-slim-trixie (Debian 13; bookworm has Critical CVEs Debian will not fix, see docs/01)
-FROM python:3.12-slim-trixie@sha256:cb33f7f771ecec2ef1225cf39b159591a040391bd73e4c01f00fdfc4c47611d2
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 # uv:0.11.26 - copied in as a single binary
 COPY --from=ghcr.io/astral-sh/uv:0.11.26@sha256:3d868e555f8f1dbc324afa005066cd11e1053fc4743b9808ca8025283e65efa5 /uv /usr/local/bin/uv
 

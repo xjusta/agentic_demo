@@ -60,7 +60,7 @@ defined in `compose.secure.yaml` next to the TLS settings it needs.
 | File | What it does |
 |---|---|
 | `compose.secure.yaml` | The Keycloak service; points the MCP server at Keycloak's JWKS and the agent at its token endpoint. |
-| `src/keycloak/Dockerfile` | Pinned `quay.io/keycloak/keycloak:26.7.5` plus `kc.sh build` (embedded database, health), so it starts `--optimized` on a read-only root filesystem. |
+| `src/keycloak/Dockerfile` | Pinned `quay.io/keycloak/keycloak:26.8.3` plus `kc.sh build` (embedded database, health), so it starts `--optimized` on a read-only root filesystem. |
 | `src/keycloak/realm.json` | Realm `incident-triage`: the client `triage-agent` (client-credentials grant only), client scopes `pipelines:read` and `runbooks:read`, the `mcp-audience` scope that adds `aud=incident-triage-mcp`, token lifetime 300 s, and two test clients. No secrets: `${KC_*}` placeholders. |
 | `src/security.py` `ClientCredentialsAuth` | Gets a token, caches it, fetches a new one after 80% of its lifetime, and retries once on a 401. All three agents use it through `mcp_client()`. |
 | `src/mcp_server/server.py` `auth_from_env()` | Checks tokens against Keycloak's JWKS, fetched over https with a client that trusts `TLS_CA_FILE`. |
@@ -151,9 +151,9 @@ issue short-lived certificates per service and renew them without a restart of y
 
 `make sbom` builds every image and writes a CycloneDX SBOM per image to `reports/`; `make scan`
 scans them with Grype and fails on Critical findings (`SCAN_FAIL_ON=high` to tighten). High and
-lower findings are reported but do not fail the scan. All 6 images pass, with 13 accepted
-findings in `.grype.yaml`, one rule per CVE with a reason, scoped to one binary, to be reviewed
-by **2026-11-22**. Anything new still fails.
+lower findings are reported but do not fail the scan. All 6 images pass, with 11 accepted
+findings in `.grype.yaml`, one rule per CVE with a reason, scoped to one package, to be reviewed
+by **2027-03-16**. Anything new still fails.
 
 **Model weights** are pinned like the images and `uv.lock`. A tag such as `llama3.2:3b` can move;
 its manifest digest cannot, and `ollama pull` checks every weight file against that manifest.
@@ -169,7 +169,7 @@ programs: pulling one runs nothing. The risks are these:
 
 | Threat | What limits it here | What is left |
 |---|---|---|
-| **A bug in the model loader** (Ollama, llama.cpp) triggered by a crafted or corrupted file. Ollama has had such bugs, including a path traversal reachable through a malicious registry (2024, fixed later; stated from memory, not re-checked). | The pull runs in a one-off container: non-root, read-only, no capabilities, 1 GB memory, and the only container with internet. The running Ollama has no internet at all (tested). The image is pinned and scanned. | The Ollama binary has 10 accepted scan findings (`.grype.yaml`, none reachable here). Keep the image current; review by 2026-11-22. |
+| **A bug in the model loader** (Ollama, llama.cpp) triggered by a crafted or corrupted file. Ollama has had such bugs, including a path traversal reachable through a malicious registry (2024, fixed later; stated from memory, not re-checked). | The pull runs in a one-off container: non-root, read-only, no capabilities, 1 GB memory, and the only container with internet. The running Ollama has no internet at all (tested). The image is pinned and scanned. | The Ollama binary has 10 accepted scan findings (`.grype.yaml`, none reachable here). Keep the image current; review by 2027-03-16. |
 | **Poisoned or backdoored weights.** A model can be trained to misbehave, and no hash or scan of the file shows it. | Model output is untrusted: tools are read-only, a human can approve each call (`graph.py --approve`), and the injection defenses apply. | Not detectable at this layer. Only evals and behaviour reviews help, and the 8 evals are a smoke test. |
 | **Trust on first use.** `models.lock` detects a tag that changes later, but the first pin records whatever was downloaded. | TLS plus Ollama's own check: every layer's sha256 must match the manifest ("verifying sha256 digest"). | The check proves the download is intact, not who published it. We know of no signing scheme for library models (not confirmed). Before `make pin-models`, compare the model's name, size and digest with its page on ollama.com and read its licence. |
 | **A tag that moves.** | `make pull-models` fails with `CHANGED` if the digest differs from `models.lock`. | The new weights are already on disk when it fails; they are only never unnoticed. A mirror you control would stop the download itself. |
@@ -200,10 +200,23 @@ What the first scan found and what was done (2026-10-22):
 - **Caddy** (the proxy in front of Ollama): every 2.11.x build is made with Go 1.26.8, whose HTTP/2 server has a
   Critical bug (GO-2026-6612, fixed in Go 1.26.9). Unlike in Ollama, this was reachable: Caddy
   speaks HTTP/2 over TLS by default. Mitigated by `protocols h1` in both Caddyfiles in `src/ollama/`
-  (clients offering h2 get HTTP/1.1), then accepted (3 rules). Pinned to 2.11.6.
+  (clients offering h2 get HTTP/1.1), then accepted (3 rules). Those rules were dropped at the
+  2026-12-16 rescan: Caddy 2.11.9 is built with a fixed Go.
 - **Qdrant** `v1.19.2`: nothing at Critical.
 - **Keycloak** `26.7.5`: nothing at Critical; 6 High (pcre2, three CVEs, fixed in a newer UBI 9
-  package than the image ships), 48 Medium, 29 Low. Recheck at the 2026-11-22 review.
+  package than the image ships), 48 Medium, 29 Low.
+
+Rescan (2026-12-16, the scheduled review): 23 new Critical findings in 4 images, all fixed by
+updating pins, except one accepted:
+- **Python images:** Python 3.12.15 and `authlib` 1.8.0. Fixed by the current
+  `python:3.12-slim-trixie` digest (3.12.16) and `authlib` 1.9.11 in `uv.lock`.
+- **Caddy:** curl, brotli (on CISA's known-exploited list) and zlib in the Alpine base. Fixed by
+  `caddy:2.11.9-alpine`, plus `apk upgrade zlib` in `src/ollama/Dockerfile.proxy` until the
+  image ships zlib 1.4.
+- **Keycloak:** OpenJDK and ca-certificates. Fixed by `26.8.3`, except CVE-2026-91403 (weak CA
+  intermediates in Java's trust store, "won't fix" from Red Hat). Accepted: Keycloak is only a
+  server here and makes no outbound TLS connections (reason in `.grype.yaml`).
+- **Ollama, Qdrant:** no new Critical findings.
 
 **Why not Trivy.** Trivy is the usual scanner, but its release pipeline was compromised in March
 2026 (CVE-2026-33634, advisory GHSA-69fq-xp46-6x23): malicious v0.69.4 binaries and

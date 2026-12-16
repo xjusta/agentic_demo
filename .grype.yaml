@@ -1,7 +1,7 @@
 # Accepted scan findings for `make scan`. Every entry names one vulnerability in one binary, with
 # the reason it is not reachable here. No wildcard rules: anything new still fails the scan.
 #
-# REVIEW BY 2026-11-22, or when a new Ollama or Caddy release is out: delete these entries,
+# REVIEW BY 2027-03-16, or when a new Ollama, Caddy or Keycloak release is out: delete these entries,
 # re-run `make scan`, and bump the image digest if the finding is gone upstream.
 #
 # Context (2026-10-22), Ollama: the binary in every release from 0.40.2 to 0.40.8 is built with
@@ -24,9 +24,11 @@ ignore:
   # Windows-only (junctions in os.Root). The container runs Linux.
   - {vulnerability: GO-2026-6604, package: {name: stdlib, location: /usr/bin/ollama}, reason: "Windows only; the image runs on Linux"}
 
-  # Caddy (the TLS proxy in front of Ollama). Caddy 2.11.6 and 2.11.7 are built with Go 1.26.8 and
-  # x/net v0.59.0; the fixes need Go 1.26.9 / x/net v0.60.0. Caddy DOES speak HTTP/2 by default,
-  # so this one was reachable: src/ollama/Caddyfile and Caddyfile.tls set `protocols h1`, which removes it.
-  - {vulnerability: GO-2026-6612, package: {name: golang.org/x/net, location: /usr/bin/caddy}, reason: "HTTP/2 disabled in Caddyfile (protocols h1)"}
-  - {vulnerability: GO-2026-6612, package: {name: stdlib, location: /usr/bin/caddy}, reason: "HTTP/2 disabled in Caddyfile (protocols h1)"}
-  - {vulnerability: GO-2026-6604, package: {name: stdlib, location: /usr/bin/caddy}, reason: "Windows only; the image runs on Linux"}
+  # Caddy: no rules needed since 2.11.9 (built with Go 1.27.3 and x/net v0.60.0, which fix the
+  # HTTP/2 bug GO-2026-6612). The Caddyfiles keep `protocols h1` anyway: nothing here needs HTTP/2.
+
+  # Keycloak's Java (checked 2026-12-16). Java's built-in CA list trusts intermediates with weak
+  # keys (eMudhra), so a Java TLS *client* could be fooled; Red Hat marks it "won't fix" in this
+  # package. Keycloak here is only a server: no internet at run time, no user federation or
+  # identity brokering configured, so it makes no outbound TLS connections that would use that list.
+  - {vulnerability: CVE-2026-91403, package: {name: java-21-openjdk-headless, type: rpm}, reason: "Weak CA intermediates in Java's trust store; Keycloak makes no outbound TLS connections here"}

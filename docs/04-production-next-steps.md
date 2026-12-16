@@ -63,7 +63,7 @@ config validation, and a CI workflow. Still open (details in docs/01):
   proxy joins, and the proxy requires a key (secure mode) and passes only the endpoints the repo
   uses (docs/01, section 6). Still missing: per-client credentials (every client sends the same
   key, which does not expire), and mutual TLS between the proxy and its clients.
-- Accepted scan findings in the Ollama and Caddy binaries (`.grype.yaml`, review by 2026-11-22).
+- Accepted scan findings in the Ollama and Caddy binaries (`.grype.yaml`, review by 2027-03-16).
 - **CI is not a required check.** `.github/workflows/ci.yml` runs the tests, `make check-config`,
   `make secret-scan` and `make sbom`/`make scan` on every push. Branch protection that requires
   it before merging is up to whoever runs a fork.

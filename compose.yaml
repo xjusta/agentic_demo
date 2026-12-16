@@ -50,7 +50,9 @@ services:
     cpus: ${OLLAMA_CPUS:-0}
     pids_limit: 512
     healthcheck:
-      test: ["CMD", "ollama", "list"]
+      # `ollama ps`, not `ollama list`: on a fresh, still empty volume `list` tries to create a
+      # directory, which fails on this read-only mount before any model is pulled.
+      test: ["CMD", "ollama", "ps"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -89,7 +91,7 @@ services:
     # Caddy in front of Ollama, in both modes, so the topology is the same: plain HTTP here,
     # TLS in secure mode (compose.secure.yaml swaps the Caddyfile). Ollama has no auth or TLS of
     # its own, so it is never published directly.
-    build:                    # pinned caddy:2.11.6-alpine, minus a file capability (see the file)
+    build:                    # pinned caddy:2.11.9-alpine, minus a file capability (see the file)
       context: ./src/ollama
       dockerfile: Dockerfile.proxy
     user: "10001:10001"

@@ -115,7 +115,7 @@ services:
       - "127.0.0.1:${KEYCLOAK_HOST_PORT:-8443}:8443"
     healthcheck:
       # No curl in the image; bash's /dev/tcp against the plain-http management port.
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
       interval: 5s
       timeout: 5s
       retries: 60                                # a JVM: first start takes a while
