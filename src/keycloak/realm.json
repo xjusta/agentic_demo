@@ -1,0 +1,92 @@
+{
+  "realm": "incident-triage",
+  "enabled": true,
+  "displayName": "Incident triage demo",
+  "sslRequired": "all",
+  "accessTokenLifespan": 300,
+  "defaultDefaultClientScopes": [],
+  "defaultOptionalClientScopes": [],
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Standard claims every token needs (sub). Defined here because a realm import that lists clientScopes gets none of the built-in ones.",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false"},
+      "protocolMappers": [
+        {"name": "sub", "protocol": "openid-connect", "protocolMapper": "oidc-sub-mapper",
+         "config": {"access.token.claim": "true", "introspection.token.claim": "true"}}
+      ]
+    },
+    {
+      "name": "mcp-audience",
+      "description": "Puts aud=incident-triage-mcp in the token. Keycloak does not add an audience by default, and the MCP server rejects tokens without it.",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false"},
+      "protocolMappers": [
+        {"name": "audience incident-triage-mcp", "protocol": "openid-connect",
+         "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.custom.audience": "incident-triage-mcp",
+                    "access.token.claim": "true", "introspection.token.claim": "true"}}
+      ]
+    },
+    {
+      "name": "pipelines:read",
+      "description": "Allows get_pipeline_status (checked by the MCP server).",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "true"}
+    },
+    {
+      "name": "runbooks:read",
+      "description": "Allows search_runbooks (checked by the MCP server).",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "true"}
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "triage-agent",
+      "description": "The agents (loop, graph, prebuilt). Machine client: client-credentials grant only.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_AGENT_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": ["basic", "mcp-audience", "pipelines:read", "runbooks:read"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "test-pipelines-only",
+      "description": "For tests/test_keycloak.py: may only read pipelines, so it must not see search_runbooks.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_TEST_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": ["basic", "mcp-audience", "pipelines:read"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "test-other-service",
+      "description": "For tests/test_keycloak.py: a valid token from our issuer, but meant for another service (no MCP audience). The MCP server must reject it.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_TEST_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": ["basic", "pipelines:read", "runbooks:read"],
+      "optionalClientScopes": []
+    }
+  ]
+}

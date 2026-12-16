@@ -1,0 +1,9 @@
+# Caddy, the proxy in front of Ollama (ollama-proxy in compose.yaml).
+# Why this file exists: the official image gives /usr/bin/caddy a file capability
+# (cap_net_bind_service, to bind ports below 1024). Our containers drop every capability
+# (cap_drop: [ALL]), and the kernel refuses to start a binary that asks for one it cannot get
+# ("exec: operation not permitted"). We listen on 8080/8443 and need no capability, so copy the
+# binary: a copy does not carry the capability attribute.
+# caddy:2.11.6-alpine
+FROM caddy@sha256:d44355d3c2149dc580ce2cac735955d1c08d3d00882c30489c241aa51a5c10d9
+RUN cp /usr/bin/caddy /usr/bin/caddy.copy && mv /usr/bin/caddy.copy /usr/bin/caddy

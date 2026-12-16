@@ -1,0 +1,25 @@
+[project]
+name = "agentic-ai-local"
+version = "0.1.0"
+description = "Incident-triage agent teaching LangGraph, fully local (Ollama + Qdrant + MCP)"
+requires-python = ">=3.12"
+# Exact pins (versions checked on PyPI 2026-10-10). langchain-mcp-adapters is archived; MCP client support now lives in langchain[mcp] (needs fastmcp).
+dependencies = [
+    "langgraph==1.2.14",
+    "langchain[mcp]==1.4.4",
+    "langchain-ollama==1.1.0",
+    "fastmcp==4.1.0",
+    "qdrant-client==1.19.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+
+[tool.uv]
+package = false  # a set of scripts, not an installable package
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

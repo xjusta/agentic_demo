@@ -1,0 +1,168 @@
+# Targets for the demo. Config comes from .env (copy .env.example) if present.
+-include .env
+export
+
+COMPOSE ?= docker compose
+# Secure mode with Keycloak by default (docs/01). .env.plain.example drops all security
+# (docs/01, "Which mode when").
+COMPOSE_FILE ?= compose.yaml:compose.secure.yaml
+# In secure mode, these targets first make sure secrets exist. Plain mode skips it.
+NEEDS_SECRETS := $(if $(findstring compose.secure.yaml,$(COMPOSE_FILE)),secrets)
+CHAT_MODEL ?= llama3.2:3b
+EMBED_MODEL ?= nomic-embed-text
+
+# GPU switch (docs/03, "GPU"): GPU=true runs Ollama with the NVIDIA container runtime. compose.yaml
+# reads OLLAMA_RUNTIME (default runc = CPU). Set it in .env or on the command line; make start
+# and make mode write the effective value into .env, so it survives a mode switch.
+GPU ?= false
+export OLLAMA_RUNTIME := $(if $(filter true,$(GPU)),nvidia,runc)
+CHECK_GPU = $(if $(filter-out true false,$(GPU)),$(error GPU must be true or false, not '$(GPU)'))
+SET_GPU = { grep -q '^GPU=' .env && sed -i 's/^GPU=.*/GPU=$(GPU)/' .env || echo 'GPU=$(GPU)' >> .env; }
+
+.PHONY: start up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
+
+# Security modes (docs/01, "Which mode when"): MODE=keycloak|plain, for `make start` / `make mode`
+MODE_FILE_keycloak := .env.example
+MODE_FILE_plain    := .env.plain.example
+CHECK_MODE = $(if $(MODE),$(if $(MODE_FILE_$(MODE)),,$(error Unknown MODE '$(MODE)'. Use keycloak or plain)))
+# Names set by the current .env, read now, before a mode switch replaces the file.
+ENV_VARS := $(shell sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' .env 2>/dev/null)
+# Switch to the mode file $(1): stop the current mode with its own .env (--remove-orphans also
+# stops services the new mode lacks, e.g. keycloak), keep the old .env as .env.bak, copy the new
+# one. Volumes (models, vectors) are kept and shared by all modes.
+SWITCH_TO = $(COMPOSE) down --remove-orphans && \
+	{ [ ! -f .env ] || { cp .env .env.bak && echo "Kept the old .env as .env.bak"; }; } && \
+	cp $(1) .env && echo "Switched: $(1) -> .env"
+# A fresh make for the new mode. `env -u` drops what the old .env exported (e.g. MCP_TOKEN_URL),
+# so nothing from the old mode leaks into the new one.
+FRESH_MAKE := env $(addprefix -u ,$(ENV_VARS)) $(MAKE) --no-print-directory
+# make start: the mode asked for, else the current .env, else the default (keycloak).
+START_FILE := $(if $(MODE),$(MODE_FILE_$(MODE)),$(if $(wildcard .env),.env,$(MODE_FILE_keycloak)))
+
+# Supply-chain tools for `make sbom` / `make scan`, pinned by digest. Anchore's Syft and Grype
+# rather than Trivy: Trivy's releases and images were compromised in March 2026
+# (CVE-2026-33634); see docs/01-security.md.
+# anchore/syft:v1.52.0-nonroot and anchore/grype:v0.119.0-nonroot
+SYFT  ?= anchore/syft@sha256:8b1c0cdeaa859b4553a1f499ef30f5173f5b4deb0f6e7ce5849632c7ac4b9c1b
+GRYPE ?= anchore/grype@sha256:946f9705680946f07250059edc4fbdc11c8e948055fe30c99e6f3e239d5e7ab3
+# make scan fails on findings of this severity or worse (negligible|low|medium|high|critical)
+SCAN_FAIL_ON ?= critical
+# Secret scanning of the repository (`make secret-scan`, the pre-commit hook) and Dockerfile
+# linting (`make check-config`). zricethezav/gitleaks:v8.30.1, hadolint/hadolint:v2.15.1
+GITLEAKS ?= zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+HADOLINT ?= hadolint/hadolint@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+
+start:         ## everything, end to end: mode, services, models, data. make start [MODE=keycloak|plain] [GPU=true|false]
+	$(CHECK_MODE)
+	$(CHECK_GPU)
+	@if [ -f .env ] && [ "$$(grep -v '^GPU=' $(START_FILE))" = "$$(grep -v '^GPU=' .env)" ]; then \
+		echo "Mode unchanged: $$(grep ^COMPOSE_FILE .env)"; \
+	else $(call SWITCH_TO,$(START_FILE)); fi
+	@$(SET_GPU)
+	@echo "make up pull-models ingest  (fresh make for the new mode)"
+	@$(FRESH_MAKE) up pull-models ingest
+	@echo 'Ready. Try: make run Q="Why did build-api fail?"   (current mode: make mode)'
+
+gpu-check:     ## with GPU=true: fail early if Docker has no NVIDIA runtime
+	$(CHECK_GPU)
+	@if [ "$(GPU)" = true ]; then docker info --format '{{json .Runtimes}}' | grep -q nvidia || { \
+		echo "GPU=true, but Docker has no 'nvidia' runtime. Install the NVIDIA Container Toolkit and run"; \
+		echo "'sudo nvidia-ctk runtime configure --runtime=docker', then restart Docker (docs/03, \"GPU\"). Or GPU=false."; exit 1; }; fi
+
+up: gpu-check $(NEEDS_SECRETS) ## build and start the services; wait until healthy (removes services the mode no longer has)
+	@# secrets/.restart-needed means `make secrets` replaced a file that running services still hold
+	@# (a renewed certificate, a rotated key): recreate the containers so they load the new one.
+	@if [ -f secrets/.restart-needed ]; then \
+		echo "Secrets changed: recreating the containers"; \
+		$(COMPOSE) up -d --build --wait --remove-orphans --force-recreate && rm -f secrets/.restart-needed; \
+	else $(COMPOSE) up -d --build --wait --remove-orphans; fi
+
+down:          ## stop containers (volumes are kept)
+	$(COMPOSE) down
+
+mode:          ## switch security mode only: make mode MODE=keycloak|plain [GPU=true|false] (no MODE: show current)
+ifeq ($(MODE),)
+	@echo "Current: COMPOSE_FILE=$(COMPOSE_FILE)  GPU=$(GPU)"
+	@echo "Switch with: make mode MODE=keycloak|plain  (docs/01, \"Which mode when\")"
+else
+	$(CHECK_MODE)
+	$(CHECK_GPU)
+	@$(call SWITCH_TO,$(MODE_FILE_$(MODE)))
+	@$(SET_GPU)
+	@echo "make up  (fresh make for the new mode)"
+	@$(FRESH_MAKE) up
+endif
+
+pull-models:   ## download the models (one-off container, the only one with internet), then check models.lock
+	$(COMPOSE) run --rm --build ollama-pull $(CHAT_MODEL) $(EMBED_MODEL)
+	PYTHONPATH=src uv run python scripts/check_models.py
+
+pin-models:    ## record the installed model digests in models.lock (after reviewing a new model)
+	PYTHONPATH=src uv run python scripts/check_models.py --update
+
+ingest:        ## chunk, embed and load data/corpus into the vector DB
+	PYTHONPATH=src uv run python -m rag.ingest
+
+mcp:           ## run the MCP server natively (instead of the container) on 127.0.0.1:8000
+	PYTHONPATH=src uv run python -m mcp_server.server
+
+run: $(NEEDS_SECRETS) ## ask one agent one question, natively: make run [AGENT=loop|graph|prebuilt] Q="..."
+	PYTHONPATH=src uv run python -m agent.$(or $(AGENT),loop) $(Q)
+
+run-container: $(NEEDS_SECRETS) ## same, but the agent runs in a container: make run-container AGENT=graph Q="..."
+	$(COMPOSE) run --rm --build agent python -m agent.$(or $(AGENT),loop) $(Q)
+
+eval: $(NEEDS_SECRETS) ## run the evals against one agent: make eval AGENT=loop|graph|prebuilt
+	PYTHONPATH=src uv run python evals/run_evals.py $(or $(AGENT),loop)
+
+clean:         ## stop containers AND delete volumes (models + vector data)
+	$(COMPOSE) down --volumes --remove-orphans
+
+secrets:       ## secure mode: create what is missing in secrets/, renew certificates that expire within 30 days
+	uv run python scripts/dev_secrets.py
+
+secrets-status: ## show when each certificate expires (exit 1 if one needs renewal)
+	uv run python scripts/dev_secrets.py --status
+
+secrets-rotate: ## replace EVERY generated secret and certificate, then recreate the running containers
+	uv run python scripts/dev_secrets.py --rotate
+	@if [ -n "$$($(COMPOSE) ps -q)" ]; then $(MAKE) --no-print-directory up; \
+	else echo "Stack is down: the next make up uses the new secrets."; fi
+
+sbom:          ## build images and write a CycloneDX SBOM per image to reports/
+	$(COMPOSE) --profile agent build
+	@mkdir -p reports
+	@for image in $$($(COMPOSE) --profile agent config --images | sort -u); do \
+		name=$$(echo $$image | tr '/:@' '___' | cut -c1-80); \
+		echo "SBOM $$image -> reports/$$name.cdx.json"; \
+		docker image inspect $$image >/dev/null 2>&1 || docker pull -q $$image >/dev/null; \
+		docker save $$image -o reports/$$name.tar || exit 1; \
+		docker run --rm --user $$(id -u):$$(id -g) --network none -v $(CURDIR)/reports:/reports $(SYFT) \
+			docker-archive:/reports/$$name.tar -q -o cyclonedx-json=/reports/$$name.cdx.json || exit 1; \
+		rm -f reports/$$name.tar; \
+	done
+
+scan:          ## scan the SBOMs from `make sbom` for CVEs (fails on SCAN_FAIL_ON; exceptions: .grype.yaml)
+	@mkdir -p .cache/grype
+	@status=0; for sbom in reports/*.cdx.json; do \
+		echo "== $$sbom"; \
+		docker run --rm --user $$(id -u):$$(id -g) -e GRYPE_DB_CACHE_DIR=/cache \
+			-v $(CURDIR)/.cache/grype:/cache -v $(CURDIR)/reports:/reports:ro \
+			-v $(CURDIR)/.grype.yaml:/grype.yaml:ro $(GRYPE) -c /grype.yaml \
+			sbom:/$$sbom --fail-on $(SCAN_FAIL_ON) || status=1; \
+	done; exit $$status
+
+secret-scan:   ## scan the whole git history for committed secrets (gitleaks, offline, read-only)
+	docker run --rm --network none --user $$(id -u):$$(id -g) -e HOME=/tmp \
+		-v $(CURDIR):/repo:ro $(GITLEAKS) git /repo --redact --no-banner
+
+hooks:         ## install the git pre-commit hook that blocks commits adding a secret
+	git config core.hooksPath .githooks
+	@echo "Pre-commit secret scan on: .githooks/pre-commit"
+
+check-config:  ## validate the compose config for every mode and GPU setting, and lint the Dockerfiles
+	@for files in compose.yaml compose.yaml:compose.secure.yaml; do for runtime in runc nvidia; do \
+		COMPOSE_FILE=$$files OLLAMA_RUNTIME=$$runtime $(COMPOSE) --profile agent --profile tools config -q \
+			&& echo "ok  compose  $$files  runtime=$$runtime" || exit 1; done; done
+	@for f in src/*/Dockerfile src/ollama/Dockerfile.proxy; do \
+		docker run --rm --network none -i $(HADOLINT) hadolint - < $$f && echo "ok  hadolint $$f" || exit 1; done

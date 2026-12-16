@@ -1,0 +1,33 @@
+# Proxy in front of Ollama, plain mode (compose.yaml). The host and the other containers reach
+# Ollama only through this proxy, in both modes: Ollama's own port is never published. Secure
+# mode swaps in Caddyfile.tls (same proxy, TLS on 8443). Same idea as an ingress or a
+# service-mesh sidecar on Kubernetes.
+{
+	admin off      # no admin API: config is this file only
+	auto_https off # plain HTTP here; secure mode brings its own certificates
+	servers {
+		# HTTP/1.1 only, as in Caddyfile.tls (GO-2026-6612, see .grype.yaml).
+		protocols h1
+	}
+}
+
+:8080 {
+	request_body {
+		max_size 2MB # a whole-corpus embed today is ~25 KB; stops oversized bodies at the proxy
+	}
+	log {
+		output stdout # access log (method, path, status, timing); no bodies, so no prompts
+	}
+	# Only the calls this repo makes. Everything else, above all the model-management API
+	# (/api/pull, /api/create, /api/delete, /api/copy, /api/push, /api/blobs), gets a 403, so a
+	# client that reaches this proxy can use the models but not replace or delete them.
+	#   chat: agents (ChatOllama)   embed: RAG   tags: scripts/check_models.py
+	#   show: ChatOllama's optional model check   / and version: health checks
+	@allowed path / /api/version /api/tags /api/show /api/chat /api/embed
+	handle @allowed {
+		reverse_proxy ollama:11434
+	}
+	handle {
+		respond "not an allowed Ollama endpoint" 403
+	}
+}

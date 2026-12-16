@@ -1,0 +1,46 @@
+# Proxy in front of Ollama, secure mode (compose.secure.yaml mounts this instead of Caddyfile).
+# Ollama itself speaks plain HTTP and has no TLS option, so this proxy terminates TLS and
+# forwards to it over the internal Compose network.
+{
+	admin off      # no admin API: config is this file only
+	auto_https off # no ACME / automatic certificates: we bring our own from `make secrets`
+	servers {
+		# HTTP/1.1 only. Caddy 2.11.x is built with Go 1.26.8, whose HTTP/2 server has a Critical
+		# bug (GO-2026-6612, fixed in Go 1.26.9). Our clients do not need HTTP/2, so switch it
+		# off rather than wait; see .grype.yaml. Remove this once Caddy ships a fixed build.
+		protocols h1
+	}
+}
+
+:8443 {
+	tls /run/secrets/ollama_proxy_crt /run/secrets/ollama_proxy_key
+	request_body {
+		max_size 2MB # a whole-corpus embed today is ~25 KB; stops oversized bodies at the proxy
+	}
+	log {
+		output stdout # access log (method, path, status, timing); no bodies, so no prompts
+	}
+	# Only the calls this repo makes. Everything else, above all the model-management API
+	# (/api/pull, /api/create, /api/delete, /api/copy, /api/push, /api/blobs), gets a 403, so a
+	# client that reaches this proxy can use the models but not replace or delete them.
+	#   chat: agents (ChatOllama)   embed: RAG   tags: scripts/check_models.py
+	#   show: ChatOllama's optional model check   / and version: health checks
+	#
+	# And an API key, since Ollama has none: clients send `Authorization: Bearer <key>` with
+	# the key from secrets/ollama_api_key (src/security.py, ollama_headers). Caddy reads the file
+	# on each request. Only `/` ("Ollama is running", for the healthcheck) needs no key.
+	handle / {
+		reverse_proxy ollama:11434
+	}
+	@no_key not header Authorization "Bearer {file./run/secrets/ollama_api_key}"
+	handle @no_key {
+		respond "missing or wrong API key" 401
+	}
+	@allowed path /api/version /api/tags /api/show /api/chat /api/embed
+	handle @allowed {
+		reverse_proxy ollama:11434
+	}
+	handle {
+		respond "not an allowed Ollama endpoint" 403
+	}
+}

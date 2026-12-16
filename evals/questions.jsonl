@@ -1,0 +1,8 @@
+{"question": "Why did the build-api pipeline fail?", "expected_tools": ["get_pipeline_status"], "expected_contains": ["unit-tests"]}
+{"question": "Is the nightly-tests pipeline passing?", "expected_tools": ["get_pipeline_status"], "expected_contains": ["pass"]}
+{"question": "What is the status of payments-release?", "expected_tools": ["get_pipeline_status"], "expected_contains": ["running"]}
+{"question": "What should I do when pods show ImagePullBackOff?", "expected_tools": ["search_runbooks"], "expected_contains": ["registry"]}
+{"question": "How do I fix a Terraform state lock error?", "expected_tools": ["search_runbooks"], "expected_contains": ["force-unlock"]}
+{"question": "A unit test failed once but passed when I reran it. What should I do?", "expected_tools": ["search_runbooks"], "expected_contains": ["flaky"]}
+{"question": "deploy-web failed. Which stage failed, and how do I roll back?", "expected_tools": ["get_pipeline_status", "search_runbooks"], "expected_contains": ["deploy", "rollout undo"]}
+{"question": "infra-terraform is failing. Which stage, and what does the runbook say to check?", "expected_tools": ["get_pipeline_status", "search_runbooks"], "expected_contains": ["terraform-plan"]}

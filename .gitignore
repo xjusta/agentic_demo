@@ -1,0 +1,12 @@
+.env
+.env.bak
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secure mode: generated keys, certs and tokens (scripts/dev_secrets.py). Never commit.
+secrets/
+# make sbom / make scan output and the Grype vulnerability DB cache
+reports/
+.cache/

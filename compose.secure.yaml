@@ -1,0 +1,155 @@
+# Secure mode (the default): layered on top of compose.yaml. Turns on TLS between all services,
+# an API key on Qdrant, and bearer-token auth with per-tool scopes on the MCP server, with the
+# tokens issued by a local Keycloak. See docs/01-security.md.
+#
+#   cp .env.example .env             # COMPOSE_FILE=compose.yaml:compose.secure.yaml
+#   make up && make ingest && make run Q="..."   # make up creates secrets/ on first run
+#
+# The agent sends its client ID and secret to Keycloak (OAuth client-credentials grant), gets a
+# JWT that lives 5 minutes, and fetches a new one before it runs out. The MCP server checks those
+# JWTs with Keycloak's public keys (JWKS), fetched over https.
+#
+# Secrets are files mounted at /run/secrets/<name> (Compose file-based secrets). The same files
+# could come from a vault agent or a Kubernetes Secret; the services only see paths.
+
+# Same hardening as every service in compose.yaml (YAML anchors do not cross files).
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+secrets:
+  ca_crt:                      {file: ./secrets/ca.crt}
+  qdrant_api_key:              {file: ./secrets/qdrant_api_key}
+  ollama_api_key:              {file: ./secrets/ollama_api_key}
+  mcp_tls_crt:                 {file: ./secrets/mcp-server.crt}
+  mcp_tls_key:                 {file: ./secrets/mcp-server.key}
+  qdrant_tls_crt:              {file: ./secrets/vector-db.crt}
+  qdrant_tls_key:              {file: ./secrets/vector-db.key}
+  ollama_proxy_crt:            {file: ./secrets/ollama-proxy.crt}
+  ollama_proxy_key:            {file: ./secrets/ollama-proxy.key}
+  keycloak_tls_crt:            {file: ./secrets/keycloak.crt}
+  keycloak_tls_key:            {file: ./secrets/keycloak.key}
+  keycloak_client_secret:      {file: ./secrets/keycloak_client_secret}
+  keycloak_test_client_secret: {file: ./secrets/keycloak_test_client_secret}
+  keycloak_admin_password:     {file: ./secrets/keycloak_admin_password}
+
+services:
+  ollama-proxy:
+    # Same Caddy as plain mode (compose.yaml), now terminating TLS and requiring an API key:
+    # a different Caddyfile (same mount path, so it replaces the plain one), its certificate,
+    # and the key it compares each request's Authorization header with.
+    volumes:
+      - ./src/ollama/Caddyfile.tls:/etc/caddy/Caddyfile:ro
+    secrets: [ollama_proxy_crt, ollama_proxy_key, ollama_api_key]
+    ports: !override
+      - "127.0.0.1:${OLLAMA_HOST_PORT:-11435}:8443"   # same host port as plain mode, now https
+    healthcheck:
+      # busybox wget cannot be given a CA file; this only checks the proxy answers. Clients
+      # (mcp-server, agents) do verify the certificate.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--no-check-certificate", "https://127.0.0.1:8443/"]
+
+  vector-db:
+    environment:
+      QDRANT__SERVICE__ENABLE_TLS: "true"
+      QDRANT__TLS__CERT: /run/secrets/qdrant_tls_crt
+      QDRANT__TLS__KEY: /run/secrets/qdrant_tls_key
+    secrets: [qdrant_tls_crt, qdrant_tls_key, qdrant_api_key]
+    # Qdrant reads its API key only from config or env, not from a file. This shim loads the
+    # file into the env var for the qdrant process only, so the key never sits in compose.yaml,
+    # .env or `docker inspect` output.
+    command: ["bash", "-c", "QDRANT__SERVICE__API_KEY=\"$$(cat /run/secrets/qdrant_api_key)\" exec ./entrypoint.sh"]
+    healthcheck:
+      # Now https, which bash's /dev/tcp cannot speak; check that the port accepts connections.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333"]
+
+  keycloak:
+    <<: *hardening
+    build: ./src/keycloak
+    user: "1000:0"                    # the image's own keycloak user (gid 0 owns its data dir)             # pinned upstream image + `kc.sh build`; see the Dockerfile
+    # Keycloak reads these values only from env vars, not files. Same shim as Qdrant's API key:
+    # load the files into the env of the Keycloak process only, so they are not in this file,
+    # .env or `docker inspect`. The realm file refers to them as ${KC_AGENT_CLIENT_SECRET} etc.
+    entrypoint:
+      - bash
+      - -c
+      - >-
+        export KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin_password)"
+        KC_AGENT_CLIENT_SECRET="$$(cat /run/secrets/keycloak_client_secret)"
+        KC_TEST_CLIENT_SECRET="$$(cat /run/secrets/keycloak_test_client_secret)";
+        exec /opt/keycloak/bin/kc.sh start --optimized --import-realm
+    environment:
+      # Production mode (`start`), so https only: development mode (`start-dev`) always opens
+      # plain http on 8080, whatever KC_HTTP_ENABLED says. The database is the embedded one
+      # (see the Dockerfile) on a tmpfs: nothing is kept, and each start imports
+      # src/keycloak/realm.json again.
+      KC_HTTPS_PORT: "8443"
+      KC_HTTPS_CERTIFICATE_FILE: /run/secrets/keycloak_tls_crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /run/secrets/keycloak_tls_key
+      # One fixed public URL, so every token says iss=https://keycloak:8443/realms/incident-triage
+      # however the client reached Keycloak (the agent on the host uses 127.0.0.1:8443).
+      # Without this the issuer follows the request's Host header and the MCP server would
+      # reject tokens fetched through the other address.
+      KC_HOSTNAME: https://keycloak:8443
+      # Health checks (built in, see Dockerfile) on the management port: plain http, bound
+      # inside the container only, for the healthcheck below.
+      KC_HTTP_MANAGEMENT_SCHEME: http
+      KC_HTTP_MANAGEMENT_HOST: 127.0.0.1
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin         # temporary admin, for setup and tests only
+      JAVA_OPTS_KC_HEAP: -Xms64m -Xmx512m        # keep the JVM small next to the model server
+    mem_limit: 1g                                # heap 512 MB plus the JVM's own (~700 MB in use)
+    cpus: 2
+    pids_limit: 512                              # a JVM runs many threads
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /opt/keycloak/data:uid=1000,gid=0,mode=0770   # embedded database; gone on restart
+    volumes:
+      - ./src/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    secrets: [keycloak_tls_crt, keycloak_tls_key, keycloak_client_secret,
+              keycloak_test_client_secret, keycloak_admin_password]
+    ports:
+      # Token endpoint for agents on the host, and the admin console. Never beyond 127.0.0.1.
+      - "127.0.0.1:${KEYCLOAK_HOST_PORT:-8443}:8443"
+    healthcheck:
+      # No curl in the image; bash's /dev/tcp against the plain-http management port.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60                                # a JVM: first start takes a while
+      start_period: 30s
+    restart: unless-stopped
+
+  mcp-server:
+    environment:
+      OLLAMA_BASE_URL: https://ollama-proxy:8443
+      VECTOR_DB_URL: https://vector-db:6333
+      TLS_CA_FILE: /run/secrets/ca_crt
+      QDRANT_API_KEY_FILE: /run/secrets/qdrant_api_key
+      OLLAMA_API_KEY_FILE: /run/secrets/ollama_api_key   # for the embeddings (RAG)
+      TLS_CERT_FILE: /run/secrets/mcp_tls_crt        # serve https
+      TLS_KEY_FILE: /run/secrets/mcp_tls_key
+      # Check tokens with Keycloak's public keys (JWKS), fetched over https.
+      MCP_JWKS_URI: https://keycloak:8443/realms/incident-triage/protocol/openid-connect/certs
+      MCP_JWT_ISSUER: https://keycloak:8443/realms/incident-triage
+      MCP_JWT_AUDIENCE: incident-triage-mcp
+    secrets: [ca_crt, qdrant_api_key, ollama_api_key, mcp_tls_crt, mcp_tls_key]
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import ssl, urllib.request as u; u.urlopen('https://127.0.0.1:8000/healthz', timeout=3, context=ssl.create_default_context(cafile='/run/secrets/ca_crt'))"]
+
+  agent:
+    environment:
+      MCP_SERVER_URL: https://mcp-server:8000/mcp
+      OLLAMA_BASE_URL: https://ollama-proxy:8443
+      TLS_CA_FILE: /run/secrets/ca_crt
+      OLLAMA_API_KEY_FILE: /run/secrets/ollama_api_key
+      # No token file: the agent asks Keycloak for a token (client-credentials grant).
+      MCP_TOKEN_URL: https://keycloak:8443/realms/incident-triage/protocol/openid-connect/token
+      MCP_CLIENT_ID: triage-agent
+      MCP_CLIENT_SECRET_FILE: /run/secrets/keycloak_client_secret
+    secrets: [ca_crt, ollama_api_key, keycloak_client_secret]

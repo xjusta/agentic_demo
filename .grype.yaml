@@ -1,0 +1,32 @@
+# Accepted scan findings for `make scan`. Every entry names one vulnerability in one binary, with
+# the reason it is not reachable here. No wildcard rules: anything new still fails the scan.
+#
+# REVIEW BY 2026-11-22, or when a new Ollama or Caddy release is out: delete these entries,
+# re-run `make scan`, and bump the image digest if the finding is gone upstream.
+#
+# Context (2026-10-22), Ollama: the binary in every release from 0.40.2 to 0.40.8 is built with
+# golang.org/x/crypto v0.43.0, x/net v0.46.0 and Go 1.26.0. A newer image does not fix this;
+# only an upstream rebuild (or building Ollama from source) does.
+ignore:
+  # x/crypto/ssh: agent forwarding, certificate revocation, SSH server and FIDO key checks.
+  # Ollama never opens or serves SSH sessions; it only uses x/crypto to sign registry requests.
+  - {vulnerability: GHSA-f5wc-c3c7-36mc, package: {name: golang.org/x/crypto, location: /usr/bin/ollama}, reason: "SSH agent forwarding; Ollama does not use SSH"}
+  - {vulnerability: GHSA-5cgq-3rg8-m6cv, package: {name: golang.org/x/crypto, location: /usr/bin/ollama}, reason: "SSH certificate revocation; Ollama does not use SSH"}
+  - {vulnerability: GHSA-rm3j-f69w-wqmq, package: {name: golang.org/x/crypto, location: /usr/bin/ollama}, reason: "SSH channel writes; Ollama does not use SSH"}
+  - {vulnerability: GHSA-vgwf-h737-ff37, package: {name: golang.org/x/crypto, location: /usr/bin/ollama}, reason: "SSH server deadlock; Ollama runs no SSH server"}
+  - {vulnerability: GHSA-x527-x647-q7gg, package: {name: golang.org/x/crypto, location: /usr/bin/ollama}, reason: "SSH server auth callback; Ollama runs no SSH server"}
+  - {vulnerability: GHSA-89gr-r52h-f8rx, package: {name: golang.org/x/crypto, location: /usr/bin/ollama}, reason: "SSH FIDO/U2F keys; Ollama does not use SSH"}
+  - {vulnerability: GHSA-jppx-rxg9-jmrx, package: {name: golang.org/x/crypto, location: /usr/bin/ollama}, reason: "SSH agent key constraints; Ollama does not use SSH"}
+  # HTTP/2 server flow control. Ollama serves plain HTTP/1.1 (no TLS, so Go never negotiates
+  # HTTP/2) and only Caddy talks to it. Revisit if Ollama is ever exposed directly.
+  - {vulnerability: GO-2026-6612, package: {name: golang.org/x/net, location: /usr/bin/ollama}, reason: "HTTP/2 server; Ollama serves HTTP/1.1 behind Caddy"}
+  - {vulnerability: GO-2026-6612, package: {name: stdlib, location: /usr/bin/ollama}, reason: "HTTP/2 server; Ollama serves HTTP/1.1 behind Caddy"}
+  # Windows-only (junctions in os.Root). The container runs Linux.
+  - {vulnerability: GO-2026-6604, package: {name: stdlib, location: /usr/bin/ollama}, reason: "Windows only; the image runs on Linux"}
+
+  # Caddy (the TLS proxy in front of Ollama). Caddy 2.11.6 and 2.11.7 are built with Go 1.26.8 and
+  # x/net v0.59.0; the fixes need Go 1.26.9 / x/net v0.60.0. Caddy DOES speak HTTP/2 by default,
+  # so this one was reachable: src/ollama/Caddyfile and Caddyfile.tls set `protocols h1`, which removes it.
+  - {vulnerability: GO-2026-6612, package: {name: golang.org/x/net, location: /usr/bin/caddy}, reason: "HTTP/2 disabled in Caddyfile (protocols h1)"}
+  - {vulnerability: GO-2026-6612, package: {name: stdlib, location: /usr/bin/caddy}, reason: "HTTP/2 disabled in Caddyfile (protocols h1)"}
+  - {vulnerability: GO-2026-6604, package: {name: stdlib, location: /usr/bin/caddy}, reason: "Windows only; the image runs on Linux"}
