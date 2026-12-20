@@ -18,7 +18,6 @@ import sys
 from pathlib import Path
 
 from ollama import Client
-
 from security import ollama_headers, tls_verify
 
 LOCK = Path(__file__).resolve().parents[1] / "models.lock"

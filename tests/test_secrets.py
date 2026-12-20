@@ -38,7 +38,7 @@ def test_first_run_creates_everything_with_the_right_permissions(ds):
     } <= names
     assert {f"{s}.{e}" for s in ds.SERVICES for e in ("crt", "key")} <= names
     assert not (ds.OUT / ds.RESTART_MARKER).exists()  # nothing was running with old files
-    mode = lambda n: stat.S_IMODE((ds.OUT / n).stat().st_mode)  # noqa: E731
+    mode = lambda n: stat.S_IMODE((ds.OUT / n).stat().st_mode)
     assert mode("ca.key") == 0o600  # no container reads it: owner only
     assert mode("mcp-server.key") == 0o644  # containers on other uids read this one
     assert stat.S_IMODE(ds.OUT.stat().st_mode) == 0o700
@@ -117,6 +117,7 @@ def test_status_flags_a_certificate_that_needs_renewal(ds, monkeypatch, capsys):
 def test_certificates_pass_strict_tls_verification(ds):
     """Python 3.13+ verifies with VERIFY_X509_STRICT, which needs the key identifiers."""
     import ssl
+
     from cryptography import x509
 
     ds.make_all()

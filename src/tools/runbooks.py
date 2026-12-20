@@ -1,6 +1,7 @@
 """Tool 2: search_runbooks. Semantic search over the markdown runbooks in data/corpus/."""
 
-from typing import Callable, TypedDict
+from collections.abc import Callable
+from typing import TypedDict
 
 
 class RunbookHit(TypedDict):

@@ -13,8 +13,8 @@ from langchain.mcp import MCPAdapter
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 
-from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
 import llm  # how to reach the model (OpenAI-compatible API): src/llm.py
+from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
 from security import (
     mcp_client,
 )  # connection settings only (TLS, token): docs/deep-dives/security.md

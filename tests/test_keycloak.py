@@ -16,6 +16,7 @@ from pathlib import Path
 import httpx2
 import pytest
 from fastmcp import Client
+from mcp.shared.exceptions import MCPError
 
 from security import ClientCredentialsAuth
 
@@ -175,14 +176,14 @@ def test_wrong_client_secret_gets_no_token():
 @live
 def test_token_for_another_audience_is_rejected_by_the_mcp_server():
     """Same issuer, valid signature, but no aud=incident-triage-mcp: meant for someone else."""
-    with pytest.raises(Exception):
+    with pytest.raises(MCPError):  # the server refused the connection
         asyncio.run(visible_tools(auth_for("test-other-service")))
 
 
 @live
 def test_token_from_another_issuer_is_rejected():
     """A Keycloak token from the master realm: real, signed, but not from our realm."""
-    with pytest.raises(Exception):
+    with pytest.raises(MCPError):  # the server refused the connection
         asyncio.run(visible_tools(admin_token()))
 
 

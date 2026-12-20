@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastmcp.server.auth import JWTVerifier
 from fastmcp.utilities.tests import asgi_client
+from mcp.shared.exceptions import MCPError
 from starlette.testclient import TestClient
 
 from mcp_server.server import build_server
@@ -96,7 +97,7 @@ def test_tool_without_scope_cannot_be_called():
     ],
 )
 def test_bad_tokens_are_rejected(bad):
-    with pytest.raises(Exception):
+    with pytest.raises(MCPError):  # the server refused the connection
         asyncio.run(visible_tools(bad))
 
 
@@ -147,9 +148,9 @@ def test_long_query_is_truncated():
 
 
 # --- Log redaction (src/security.py) ---------------------------------------------------------
-import logging  # noqa: E402
+import logging
 
-import security  # noqa: E402
+import security
 
 
 def test_logs_never_carry_tokens_or_keys(caplog):

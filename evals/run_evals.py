@@ -28,7 +28,7 @@ async def main(agent_name: str) -> int:
         start = time.perf_counter()
         try:
             out = await run_agent(q["question"])
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one broken question must not stop the run
             out = {"answer": f"ERROR: {exc!r}", "tools_called": []}
         seconds = time.perf_counter() - start
 

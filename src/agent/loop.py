@@ -81,7 +81,7 @@ async def run_agent(question: str) -> dict:
                 try:
                     result = await mcp.call_tool(name, args)
                     content = json.dumps(result.structured_content)
-                except Exception as exc:  # hand the error to the model so it can recover
+                except Exception as exc:  # noqa: BLE001 - any tool error goes to the model, so it can recover
                     content = f"Tool error: {exc}"
                 # tool_call_id ties this result to the request it answers.
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": content})

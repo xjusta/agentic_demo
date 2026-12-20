@@ -34,6 +34,7 @@ import sys
 from pathlib import Path
 
 from cryptography import x509
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
@@ -181,7 +182,9 @@ def signed_by(name: str, ca_cert: x509.Certificate) -> bool:
     try:
         load_cert(name).verify_directly_issued_by(ca_cert)
         return True
-    except Exception:
+    # Another CA: InvalidSignature (same name, other key) or ValueError (other issuer name).
+    # A corrupted file: ValueError. A key type the check doesn't support: TypeError.
+    except InvalidSignature, ValueError, TypeError:
         return False
 
 

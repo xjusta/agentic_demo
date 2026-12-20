@@ -41,7 +41,11 @@ def _settings(env_file: Path) -> list[str]:
 def compose_services() -> dict[str, str]:
     """{service: state} for the running stack; state is the health if there is one."""
     result = subprocess.run(
-        ["docker", "compose", "ps", "--format", "json"], cwd=ROOT, capture_output=True, text=True
+        ["docker", "compose", "ps", "--format", "json"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,  # a failure is reported below, with docker's own message
     )
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or "docker compose ps failed")
@@ -104,7 +108,6 @@ def main() -> int:
     # Imported here: they need the settings from .env, checked above.
     sys.path.insert(0, str(ROOT / "src"))
     from ollama import Client
-
     from security import ollama_headers, tls_verify
 
     # 3. Models (Part 2). Only when the model API is this stack's Ollama: against vLLM or a

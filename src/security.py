@@ -196,7 +196,7 @@ def install_log_redaction() -> None:
         record = make_record(*args, **kwargs)
         try:
             message = record.getMessage()
-        except Exception:  # a broken format string: leave it to logging to report
+        except Exception:  # noqa: BLE001 - a broken format string: logging reports it, never crash here
             return record
         clean = redact(message)
         if clean != message:
