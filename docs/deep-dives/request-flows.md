@@ -161,11 +161,20 @@ sequenceDiagram
 ## 3. What the MCP server checks on a tool call (secure mode)
 
 ```
- request ──► valid JWT? ──► tool allowed by scope? ──► arguments valid? ──► run the tool
-             signature (Keycloak's JWKS)  get_pipeline_status → pipelines:read    pipeline name pattern,
-                                          search_runbooks     → runbooks:read     query cut at 500 chars
-             issuer, audience, expiry
-             │ no: 401                    │ no: tool is hidden ("Unknown tool")
+ request
+   │
+   ▼
+ valid JWT?                signature (Keycloak's JWKS), issuer, audience, expiry
+   │  no: 401
+   ▼
+ tool allowed by scope?    get_pipeline_status → pipelines:read
+   │                       search_runbooks     → runbooks:read
+   │  no: the tool is hidden ("Unknown tool")
+   ▼
+ arguments valid?          pipeline name pattern, query cut at 500 characters
+   │
+   ▼
+ run the tool
 ```
 
 `/healthz` is the only route without a token. Both tools are marked read-only (a test enforces it).

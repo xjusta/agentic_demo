@@ -1,6 +1,7 @@
 # Glossary
 
-Every AI term the course uses, and the part that explains it.
+Every AI term the course uses, and the part that explains it. A piece of software rather than
+a term (Grype, Caddy, uv, ...)? See the [tech stack](tech-stack.md).
 
 | Term | Meaning |
 |---|---|

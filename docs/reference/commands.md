@@ -4,7 +4,8 @@ Look things up here. To learn the repo step by step, follow the [course](../cour
 it links here instead of repeating these details. **Keep each fact on this page only:** when a
 target, switch, default or port changes, update it here, in the same change.
 
-Also in this folder: [troubleshooting](troubleshooting.md) and the [glossary](glossary.md).
+Also in this folder: [troubleshooting](troubleshooting.md), the [glossary](glossary.md) and the
+[tech stack](tech-stack.md) (what each piece of software is).
 Installing the tools is [course Part 0](../course/00-prerequisites.md).
 
 ## Contents
@@ -288,7 +289,7 @@ containers are recreated to load them. If the stack was left down for months, ju
 | `tests/` | unit tests |
 | `docs/course/` | the course, numbered parts 00 to 14 |
 | `docs/deep-dives/` | design, security and production details behind the parts |
-| `docs/reference/` | this page, troubleshooting, glossary |
+| `docs/reference/` | this page, troubleshooting, glossary, tech stack |
 | `.pre-commit-config.yaml`, `.github/workflows/` | git hooks (secret scan before each commit), CI |
 | `deploy/` | empty placeholder for future Kubernetes manifests |
 | `models.lock` | pinned model digests |

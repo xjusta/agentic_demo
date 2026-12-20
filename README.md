@@ -16,13 +16,33 @@ Then follow the **Next →** link at the bottom of each part. That's the whole p
 
 ## The journey
 
-```
- 1. Get ready          2. The building blocks          3. The agent            4. Make it safe              5. Beyond the laptop
- ─────────────         ──────────────────────          ────────────            ───────────────              ────────────────────
- 00 Install tools  ──► 02 A language model      ──►    06 The agent loop  ──►  09 Secure mode          ──►  12 GPU, other models (optional)
- 01 Set up             03 Tools                        07 Evals                10 Prompt injection          13 From this demo to real work
-                       04 RAG                          08 LangGraph            11 Tests, supply chain       14 Stop and come back
-                       05 MCP
+Five stages, left to right. Follow the parts in order:
+
+```mermaid
+flowchart LR
+    subgraph S1["1. Get ready"]
+        direction TB
+        P00["00 Install tools"] --> P01["01 Set up"]
+    end
+    subgraph S2["2. The building blocks"]
+        direction TB
+        P02["02 A language model"] --> P03["03 Tools"] --> P04["04 RAG"] --> P05["05 MCP"]
+    end
+    subgraph S3["3. The agent"]
+        direction TB
+        P06["06 The agent loop"] --> P07["07 Evals"] --> P08["08 LangGraph"]
+    end
+    subgraph S4["4. Make it safe"]
+        direction TB
+        P09["09 Secure mode"] --> P10["10 Prompt injection"] --> P11["11 Tests, supply chain"]
+    end
+    subgraph S5["5. Beyond the laptop"]
+        direction TB
+        P12["12 GPU, other models<br/>(optional)"] --> P13["13 From this demo<br/>to real work"] --> P14["14 Stop and<br/>come back"]
+    end
+    S1 --> S2 --> S3 --> S4 --> S5
+    classDef optional stroke-dasharray: 5 5
+    class P12 optional
 ```
 
 About 30 minutes of setup (mostly downloading), then 15 to 30 minutes per part. You can stop
@@ -37,6 +57,7 @@ after any part. The list of parts, with what each one teaches:
 | stuck on a step | `make doctor`, then [troubleshooting](docs/reference/troubleshooting.md) |
 | looking for a command or a switch | [reference](docs/reference/commands.md) |
 | meeting a word you don't know | [glossary](docs/reference/glossary.md) |
+| wondering what a piece of software is and why it's here (Grype, Caddy, uv, ...) | [tech stack](docs/reference/tech-stack.md) |
 
 ## How the docs are organized
 
@@ -46,7 +67,7 @@ after any part. The list of parts, with what each one teaches:
 |---|---|
 | [`docs/course/`](docs/course/README.md) | **the path**: parts 00 to 14, in order |
 | [`docs/deep-dives/`](docs/deep-dives/README.md) | the details behind the parts: agents, security, request flows, portability, production gaps |
-| [`docs/reference/`](docs/reference/commands.md) | look things up: commands and switches, troubleshooting, glossary |
+| [`docs/reference/`](docs/reference/commands.md) | look things up: commands and switches, troubleshooting, glossary, tech stack |
 
 ## Why Ollama, and not vLLM?
 

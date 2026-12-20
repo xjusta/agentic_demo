@@ -46,4 +46,4 @@ if the weights behind a tag change. [Deep dive: security](../deep-dives/security
 
 **Next:** [Part 12: Optional: GPU and other models](12-gpu-and-other-models.md) → · ← [Part 10](10-prompt-injection.md) · [All parts](README.md)
 
-**Stuck?** Run `make doctor`, then see [troubleshooting](../reference/troubleshooting.md). **Go deeper:** [security, sections 5 to 7](../deep-dives/security.md).
+**Stuck?** Run `make doctor`, then see [troubleshooting](../reference/troubleshooting.md). **Go deeper:** [security, sections 5 to 7](../deep-dives/security.md); what each tool here is, and what you may use at work instead: [tech stack](../reference/tech-stack.md#checks-and-supply-chain).

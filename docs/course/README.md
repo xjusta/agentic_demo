@@ -9,7 +9,7 @@ Start at [Part 0](00-prerequisites.md). Every part ends with a link to the next 
 |---|---|---|
 | `docs/course/`, **numbered** | the path, one part per file | in order, from Part 0 |
 | [`docs/deep-dives/`](../deep-dives/) | the details behind a part: design choices, security layers, test results | when a part says **Go deeper** |
-| [`docs/reference/`](../reference/) | [commands](../reference/commands.md), [troubleshooting](../reference/troubleshooting.md), [glossary](../reference/glossary.md) | when you want to look something up |
+| [`docs/reference/`](../reference/) | [commands](../reference/commands.md), [troubleshooting](../reference/troubleshooting.md), [glossary](../reference/glossary.md), [tech stack](../reference/tech-stack.md) | when you want to look something up |
 
 **The rule:** numbered files are the path. Anything without a number is optional: open it when a
 part links to it, or when you need to look something up.
@@ -67,3 +67,4 @@ not something to type. Every command, switch and default is in the
 - **A step didn't work?** `make doctor` first, then
   [troubleshooting](../reference/troubleshooting.md).
 - **A word you don't know?** The [glossary](../reference/glossary.md) says which part explains it.
+- **A piece of software you don't know** (Grype, Caddy, uv, ...)? The [tech stack](../reference/tech-stack.md) says what it is and why it's here.
