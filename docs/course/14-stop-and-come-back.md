@@ -25,7 +25,9 @@ In a new terminal, load `.env` before any direct `uv run` command
 ## Done for good
 
 **Do:** `make clean`. It also deletes the models and the vector data (about 2.3 GB to download
-again). More on what is stored where, and on secrets:
+again). To remove everything the repo put on your machine (images, `.env`, secrets, `.venv`,
+git hooks), and leave the folder like a fresh clone: `make reset`. It lists what it deletes and
+asks first. More on what is stored where, and on secrets:
 [reference: state and teardown](../reference/commands.md#state-and-teardown).
 
 ## Where to go next

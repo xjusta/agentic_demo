@@ -54,6 +54,7 @@ after any part. The list of parts, with what each one teaches:
 | If you are... | Do this |
 |---|---|
 | coming back after a break | `make up`, then `make doctor`: it checks everything and tells you the next fix |
+| wanting to start over from scratch | `make reset` (asks first), then [Part 1](docs/course/01-setup.md) |
 | stuck on a step | `make doctor`, then [troubleshooting](docs/reference/troubleshooting.md) |
 | looking for a command or a switch | [reference](docs/reference/commands.md) |
 | meeting a word you don't know | [glossary](docs/reference/glossary.md) |
@@ -68,6 +69,7 @@ after any part. The list of parts, with what each one teaches:
 | [`docs/course/`](docs/course/README.md) | **the path**: parts 00 to 14, in order |
 | [`docs/deep-dives/`](docs/deep-dives/README.md) | the details behind the parts: agents, security, request flows, portability, production gaps |
 | [`docs/reference/`](docs/reference/commands.md) | look things up: commands and switches, troubleshooting, glossary, tech stack |
+| [`ROADMAP.md`](ROADMAP.md) | what this repo will build next, and why |
 
 ## Why Ollama, and not vLLM?
 
@@ -96,6 +98,16 @@ make down                              # stop; models and data are kept
 ```
 Everything else: [reference](docs/reference/commands.md).
 </details>
+
+## Coming next
+
+The next round is a real pipeline. Details and status: [ROADMAP.md](ROADMAP.md).
+
+- **Evals in CI:** a prompt change that makes the agent's answers worse fails the pull request.
+- **Scan reports kept:** each CI run's SBOMs and scan results are saved, not thrown away.
+- **CI as a required check:** a failing run blocks the merge.
+- **Signed images on GitHub's registry:** build, scan, sign and publish once; everyone runs that
+  same image.
 
 ## Privacy
 
