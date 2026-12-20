@@ -153,7 +153,7 @@ issue short-lived certificates per service and renew them without a restart of y
 
 `make sbom` builds every image and writes a CycloneDX SBOM per image to `reports/`; `make scan`
 scans them with Grype and fails on Critical findings (`SCAN_FAIL_ON=high` to tighten). High and
-lower findings are reported but do not fail the scan. All 6 images pass, with 11 accepted
+lower findings are reported but do not fail the scan. All 6 images pass, with 14 accepted
 findings in `.grype.yaml`, one rule per CVE with a reason, scoped to one package, to be reviewed
 by **2027-03-16**. Anything new still fails.
 
@@ -221,6 +221,19 @@ updating pins, except one accepted:
   intermediates in Java's trust store, "won't fix" from Red Hat). Accepted: Keycloak is only a
   server here and makes no outbound TLS connections (reason in `.grype.yaml`).
 - **Ollama, Qdrant:** no new Critical findings.
+
+Rescan (2026-12-20, after a vulnerability-database update, with no change to the images): 3 new
+Critical findings, none with a fixed release yet, all accepted after checking reachability:
+- **orjson 3.13.0** (CVE-2026-120506, agent and MCP server): an out-of-bounds write in its JSON
+  serializer. Only `langgraph-sdk`, the client for a hosted LangGraph server, uses it. With a
+  counter on `orjson.dumps` and `orjson.loads`, all three agents made 0 calls; the MCP server
+  never imports it. The rule is pinned to 3.13.0, so a still-affected upgrade fails again.
+- **perl-base** (CVE-2026-151128 and CVE-2026-151129, agent, MCP server and Qdrant): both are
+  in Module::Load, which perl-base does not ship; no `Module/Load.pm` exists in any of the
+  three images, and nothing in them runs Perl. Debian marks both "not-fixed".
+- Found on the way: `uv sync` left its 213 MB download cache in `/root/.cache/uv` in both
+  Python images, so every package was in the image twice. `--no-cache` in both Dockerfiles: the
+  images went from 660 MB to 464 MB.
 
 Python 3.14 (2026-12-16): both Python images moved from `python:3.12-slim-trixie` to
 `python:3.14-slim-trixie` (3.14.11). Python 3.12 has only received security fixes since April 2025;

@@ -12,7 +12,9 @@ WORKDIR /app
 # .python-version pins the exact Python (same as local runs and CI). Downloads are off, so a
 # base image with any other version fails here instead of drifting.
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --frozen --no-dev --no-install-project
+# --no-cache: otherwise uv leaves its download cache (about 200 MB, a second copy of every
+# package) in /root/.cache/uv, which makes the image bigger and the CVE scan report packages twice.
+RUN uv sync --frozen --no-dev --no-install-project --no-cache
 
 COPY src ./src
 

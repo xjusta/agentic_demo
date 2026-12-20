@@ -1,8 +1,9 @@
 # Accepted scan findings for `make scan`. Every entry names one vulnerability in one binary, with
 # the reason it is not reachable here. No wildcard rules: anything new still fails the scan.
 #
-# REVIEW BY 2027-03-16, or when a new Ollama, Caddy or Keycloak release is out: delete these entries,
-# re-run `make scan`, and bump the image digest if the finding is gone upstream.
+# REVIEW BY 2027-03-16, or when a new Ollama, Caddy, Keycloak, orjson or Debian perl release is out:
+# delete these entries, re-run `make scan`, and bump the image digest or the pin if the finding is
+# gone upstream.
 #
 # Context (2026-10-22), Ollama: the binary in every release from 0.40.2 to 0.40.8 is built with
 # golang.org/x/crypto v0.43.0, x/net v0.46.0 and Go 1.26.0. A newer image does not fix this;
@@ -32,3 +33,17 @@ ignore:
   # package. Keycloak here is only a server: no internet at run time, no user federation or
   # identity brokering configured, so it makes no outbound TLS connections that would use that list.
   - {vulnerability: CVE-2026-91403, package: {name: java-21-openjdk-headless, type: rpm}, reason: "Weak CA intermediates in Java's trust store; Keycloak makes no outbound TLS connections here"}
+
+  # Python and Debian packages in the agent and mcp-server images (and Debian in Qdrant's).
+  # Checked 2026-12-20; no fixed release exists yet for either.
+  #
+  # orjson 3.13.0: an out-of-bounds write in its compact JSON serializer. It is here only because
+  # langgraph depends on langgraph-sdk, the client for a hosted LangGraph server, which this repo
+  # never uses. Counted at run time: all three agents made 0 orjson calls, and the MCP server never
+  # imports it. Pinned to this version, so an upgrade that is still affected fails the scan again.
+  - {vulnerability: CVE-2026-120506, package: {name: orjson, version: 3.13.0, type: python}, reason: "Only used by langgraph-sdk's remote client, which this repo never calls (0 calls measured)"}
+  # perl-base: both CVEs are in Module::Load, which perl-base does not ship (it is in
+  # perl-modules, not installed: no Module/Load.pm in any of the three images). Nothing in these
+  # containers runs Perl; Debian marks both "not-fixed".
+  - {vulnerability: CVE-2026-151128, package: {name: perl-base, type: deb}, reason: "Module::Load is not installed in these images; nothing here runs Perl"}
+  - {vulnerability: CVE-2026-151129, package: {name: perl-base, type: deb}, reason: "Module::Load is not installed in these images; nothing here runs Perl"}
