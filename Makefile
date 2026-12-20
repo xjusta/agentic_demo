@@ -19,7 +19,7 @@ export OLLAMA_RUNTIME := $(if $(filter true,$(GPU)),nvidia,runc)
 CHECK_GPU = $(if $(filter-out true false,$(GPU)),$(error GPU must be true or false, not '$(GPU)'))
 SET_GPU = { grep -q '^GPU=' .env && sed -i 's/^GPU=.*/GPU=$(GPU)/' .env || echo 'GPU=$(GPU)' >> .env; }
 
-.PHONY: start doctor up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
+.PHONY: start doctor up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean reset secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
 
 # Security modes (docs/deep-dives/security.md, "Which mode when"): MODE=keycloak|plain, for `make start` / `make mode`
 MODE_FILE_keycloak := .env.example
@@ -129,8 +129,31 @@ eval: $(NEEDS_SECRETS) ## run the evals against one agent: make eval AGENT=loop|
 	$(CHECK_AGENT)
 	PYTHONPATH=src uv run python evals/run_evals.py $(AGENT_NAME)
 
-clean:         ## stop containers AND delete volumes (models + vector data)
+clean:         ## stop containers AND delete volumes (models + vector data); keeps images and files (all of it: make reset)
 	$(COMPOSE) down --volumes --remove-orphans
+
+# make reset: everything this repo put on the machine, so the next `make start` is a newcomer's
+# first run. Both modes and both profiles, so no service is missed. The base images come from
+# the Dockerfiles' FROM and COPY --from lines; the scanners from the variables above. An image
+# another project still uses is kept (docker refuses, and the error is ignored). Not touched:
+# what Part 0 installed (Docker, uv, Python), and uv's download cache (`uv cache clean`).
+BASE_IMAGES = $$(sed -n 's/^FROM \([^ ]*\).*/\1/p; s/^COPY --from=\([^ ]*\) .*/\1/p' src/*/Dockerfile* | sort -u)
+reset:         ## back to a fresh clone: containers, volumes, images, .env, secrets/, .venv, reports, git hooks. Asks first (YES=1 skips)
+	@echo "This deletes, for this repo only:"
+	@echo "  - every container and volume (the models: about 2.3 GB to download again; the vector data)"
+	@echo "  - every image it built or pulled, including base images and scanners"
+	@echo "  - .env and .env.bak (your settings), secrets/ (keys, certificates), .venv, reports/, .cache/"
+	@echo "  - the git hooks (make hooks turns them on again)"
+	@echo "Your code and any changes to tracked files are kept."
+	@[ "$(YES)" = 1 ] || { printf 'Type yes to continue: '; read answer; [ "$$answer" = yes ]; } \
+		|| { echo "Cancelled, nothing deleted."; exit 1; }
+	COMPOSE_FILE=compose.yaml:compose.secure.yaml $(COMPOSE) --profile tools --profile agent \
+		down --volumes --remove-orphans --rmi all
+	-docker image rm $(BASE_IMAGES) $(SYFT) $(GRYPE) $(GITLEAKS) $(HADOLINT) 2>&1 | grep -v "No such image"
+	-[ -x .venv/bin/pre-commit ] && .venv/bin/pre-commit uninstall
+	rm -rf .env .env.bak secrets .venv reports .cache .pytest_cache
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+	@echo "Done: this folder is like a fresh clone. Start again with docs/course/01-setup.md (uv sync, then make start)."
 
 secrets:       ## secure mode: create what is missing in secrets/, renew certificates that expire within 30 days
 	uv run python scripts/dev_secrets.py

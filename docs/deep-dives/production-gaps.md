@@ -9,6 +9,9 @@ production-grade version would need, so the gap is explicit.
 except the small items noted below. Treat it as a list of exercises and follow-ups: cloud and
 Kubernetes deployment is deliberately out of scope for this repo.
 
+This page is the analysis: everything a real deployment would need. What this repo will
+actually build next, in order, is the [roadmap](../../ROADMAP.md).
+
 ## How close are we?
 Close to production-shaped in packaging and the auth flow; far in data, quality and operations.
 It is a solid teaching and pilot demo, not a deployable service.
@@ -21,7 +24,7 @@ It is a solid teaching and pilot demo, not a deployable service.
 | Identity provider setup | Dev instance: Keycloak with no persistence or HA, dev secrets and CA, agent identity only (section 1) |
 | Network | Partly: Ollama only behind its proxy (internal network, endpoint allowlist, a shared API key); no mutual TLS, no per-service segmentation for the rest |
 | Data | Gap: `get_pipeline_status` is mocked |
-| Answer quality | Gap: 8 evals tuned on themselves, 5/8 to 8/8 between runs, no held-out set or CI gate |
+| Answer quality | Gap: 8 evals tuned on themselves, 5/8 to 8/8 between runs, no held-out set or CI gate (CI gate planned: [roadmap](../../ROADMAP.md)) |
 | Observability, reliability, delivery | Gap: no metrics/traces/audit, no retries, no registry or Kubernetes. A CI workflow runs the tests and scans |
 | Model | Gap: a 3B model. `GPU=true` works on a desktop GPU (evals 47 s to 5 s); a bigger model and a real GPU host are still open (section 5) |
 
@@ -68,7 +71,7 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
 - Accepted scan findings in the Ollama binary, Keycloak's Java, orjson and Debian's perl-base (`.grype.yaml`, review by 2027-03-16).
 - **CI is not a required check.** `.github/workflows/ci.yml` runs the tests, `make check-config`,
   `make secret-scan` and `make sbom`/`make scan` on every push. Branch protection that requires
-  it before merging is up to whoever runs a fork.
+  it before merging is up to whoever runs a fork ([roadmap](../../ROADMAP.md), item 3).
 - **The checks are not enforced on merge or push.** The pre-commit hook fires only on `git
   commit`, and only in a clone where `make hooks` was run (`pre-commit install` writes
   `.git/hooks/pre-commit`, which git never copies, so a fresh clone has none). A fast-forward
@@ -112,7 +115,8 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
 ### 5. Deployment and operations
 - Kubernetes manifests or Helm in `deploy/` (see [portability.md](portability.md)), autoscaling, GPU nodes, and a PVC for
   models.
-- CI/CD: build, test, scan, sign, promote.
+- CI/CD: build, test, scan, sign, promote. Evals in CI and signed images in a registry are next
+  on the [roadmap](../../ROADMAP.md) (items 1 and 4); promotion between environments is not.
 - Qdrant high availability and backup instead of one container with one volume.
 - A decision on model hosting (self-hosted Ollama or vLLM, or a managed API) with its
   data-residency and licensing consequences.
@@ -147,7 +151,8 @@ are state in volumes, not code in an image. Further options, best first:
    `.env`). Useful once there is no repo checkout on the target machine.
 2. **Versioned images in a registry.** Build the agent and MCP-server images, tag them per
    release, and push them to a registry (scanned and signed, see section 1). A colleague then
-   needs only `compose.yaml` and `.env`, with no source code or build step.
+   needs only `compose.yaml` and `.env`, with no source code or build step. Planned:
+   [roadmap](../../ROADMAP.md), item 4.
 3. **Helm chart or Kubernetes manifests** for the same idea on a cluster (`deploy/` is the placeholder for
    them).
 4. **Not recommended: everything in one container.** Ollama, Qdrant, the MCP server and the agent
@@ -170,18 +175,19 @@ the architecture.
 5. **Small gaps.** Retry and timeout on model calls; ingest into a fresh collection and swap it
    in, so there is no window with no data.
 6. ~~Close the Ollama gap~~: done 2026-10-22 (internal network, key and allowlist at the proxy).
-7. **One chat-client factory** and an `LLM_BACKEND=ollama` variable, so a later vLLM switch is a
-   one-file change. No behaviour change.
+7. ~~One chat-client factory~~: done 2026-12-20. Every model call goes through `src/llm.py`
+   and the OpenAI-compatible API, so a vLLM switch is configuration (`LLM_BASE_URL`, a key,
+   model names); no `LLM_BACKEND` variable is needed.
 8. **Try a bigger model on the GPU** (`CHAT_MODEL`, with `OLLAMA_MEM_LIMIT` raised): the 16 GB
    card has room for a 4B to 8B model, and the evals show whether tool calling improves.
 
 ## Suggested order
 1. Cheap and high value: multi-run evals with a held-out set (section 8, items 1 to 3).
-2. The chat-client factory and a bigger model on the GPU (items 7 and 8).
+2. A bigger model on the GPU (item 8; the chat-client factory, item 7, is done).
    Then, if the evals say a bigger model helps, vLLM as an opt-in profile.
 3. Observability and a persistent checkpointer.
 4. Real data behind `get_pipeline_status`, a production IdP and secret store, mTLS.
-5. Kubernetes, CI/CD and signed images.
+5. Kubernetes, CI/CD and signed images (evals in CI and signed images first: [roadmap](../../ROADMAP.md)).
 
 Packaging (section 7, option 1: one command) is small and can be done at any point, even before
 the items above.
