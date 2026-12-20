@@ -13,13 +13,11 @@ What the framework adds over the loop: you can pause/resume (checkpoints), strea
 human to approve a tool call, and branch into several paths without rewriting the control flow.
 """
 
-import os
 from collections.abc import Callable
 from typing import Literal
 
 from langchain.mcp import MCPAdapter
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, MessagesState, StateGraph
@@ -27,7 +25,8 @@ from langgraph.prebuilt import ToolNode
 from langgraph.types import Command, interrupt
 
 from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
-from security import mcp_client, ollama_headers, tls_verify  # connection settings only (TLS, token): docs/01
+import llm  # how to reach the model (OpenAI-compatible API): src/llm.py
+from security import mcp_client  # connection settings only (TLS, token): docs/deep-dives/security.md
 
 
 def build_graph(tools: list, human_approval: bool = False):
@@ -36,11 +35,9 @@ def build_graph(tools: list, human_approval: bool = False):
     human_approval=True is the stretch goal: an extra node pauses the run before any tool runs
     and waits for a yes/no. It needs a checkpointer, so the paused state has somewhere to live.
     """
-    # Replaces: AsyncClient(...) and the hand-built tool schemas in loop.py. bind_tools() turns
-    # the tools into the schemas Ollama expects (loop.py: the `tools = [...]` list).
-    llm = ChatOllama(model=os.environ["CHAT_MODEL"], base_url=os.environ["OLLAMA_BASE_URL"],
-                     client_kwargs={"verify": tls_verify(), "headers": ollama_headers()})
-    llm_with_tools = llm.bind_tools(tools)
+    # Replaces: llm.async_client() and the hand-built tool schemas in loop.py. bind_tools() turns
+    # the tools into the OpenAI tool format (loop.py: the `tools = [...]` list).
+    llm_with_tools = llm.chat_model().bind_tools(tools)
 
     # NODE 1: call the model. Replaces: `reply = (await llm.chat(...)).message` and
     # `messages.append(reply)`. We return only the new message; MessagesState appends it.

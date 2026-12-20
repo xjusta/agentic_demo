@@ -1,8 +1,10 @@
-# 01 - Security: what is in place now
+# Security: what is in place now
+
+> **Deep dive**, optional. Best read after [Part 9](../course/09-secure-mode.md). [Back to the course](../course/README.md)
 
 **Status: implemented and on by default.** Secure mode with Keycloak issuing the MCP tokens is
-the default; plain mode switches it all off. How to set up and switch modes: [reference.md, "Security
-modes"](reference.md#4-security-modes). Step-by-step message flow with diagrams: [02-current-flow.md](02-current-flow.md).
+the default; plain mode switches it all off. How to set up and switch modes: [reference, "Security
+modes"](../reference/commands.md#security-modes). Step-by-step message flow with diagrams: [request-flows.md](request-flows.md).
 What is not covered: the last section but one.
 
 ## 1. The two modes
@@ -21,7 +23,7 @@ environment variables are set (`compose.secure.yaml` and `.env.example` set them
   in production: the agent proves who it is to an identity provider and gets a short-lived
   token, the tool server checks it with the provider's public keys, and an admin can cut a
   client off. Costs about 550 MiB of RAM and some 10 seconds more on `make up`.
-- **Plain: learning the agents (docs/00), debugging something that is not security, or a small
+- **Plain: learning the agents ([agents.md](agents.md)), debugging something that is not security, or a small
   machine.** No TLS and no tokens in the way when you read traffic or logs, and no Java service
   next to the model (helps on laptops with 8 GB or less, or a WSL2 VM capped low). Never on a
   network others can reach.
@@ -38,23 +40,23 @@ was removed to keep two modes; it is in the git history before that date.
 | Per-tool authorization | `server.py` `build_server()` | `get_pipeline_status` needs scope `pipelines:read`, `search_runbooks` needs `runbooks:read`. A token without the scope does not even see the tool. |
 | TLS | `compose.secure.yaml`, `src/ollama/Caddyfile.tls` | MCP server: uvicorn serves https. Qdrant and Keycloak: native TLS. Ollama has no TLS, so the Caddy proxy in front of it (`ollama-proxy`, HTTP/1.1 only) terminates TLS. The proxy runs in plain mode too, serving plain http, so Ollama's own port is never published. Clients trust the dev CA via `TLS_CA_FILE`. |
 | Qdrant API key | `compose.secure.yaml`, `src/rag/__init__.py` | Qdrant rejects requests without the key. A small shim loads it from a file, so it is not in `docker inspect`. |
-| Ollama proxy: key, allowlist, isolation | `src/ollama/Caddyfile*`, `compose.yaml`, `src/security.py` `ollama_headers()` | Ollama has no auth, so its proxy does it. Secure mode: every request but `/` needs `Authorization: Bearer <ollama_api_key>` (Caddy reads the file per request; 401 otherwise). Both modes: only `/api/chat`, `/api/embed`, `/api/tags`, `/api/show`, `/api/version` and `/` pass; the model-management API (pull, create, delete, copy, push, blobs) gets a 403; bodies over 2 MB get a 413; access is logged (Caddy redacts the `Authorization` header). Ollama sits on an `internal` network only the proxy joins, so nothing can skip it, and its model volume is read-only. Load is bounded (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_QUEUE=32`). See section 6. |
+| Ollama proxy: key, allowlist, isolation | `src/ollama/Caddyfile*`, `compose.yaml`, `src/llm.py` (the key as the OpenAI client's `api_key`), `src/security.py` `ollama_headers()` | Ollama has no auth, so its proxy does it. Secure mode: every request but `/` needs `Authorization: Bearer <ollama_api_key>` (Caddy reads the file per request; 401 otherwise). Both modes: only the OpenAI-compatible `/v1/chat/completions`, `/v1/embeddings` and `/v1/models` (what the agents and RAG use, `src/llm.py`), `/api/tags`, `/api/version` and `/` pass; Ollama's own `/api/chat` is blocked too; the model-management API (pull, create, delete, copy, push, blobs) gets a 403; bodies over 2 MB get a 413; access is logged (Caddy redacts the `Authorization` header). Ollama sits on an `internal` network only the proxy joins, so nothing can skip it, and its model volume is read-only. Load is bounded (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_QUEUE=32`). See section 6. |
 | Secrets handling | `scripts/dev_secrets.py`, `secrets/` (gitignored) | All secrets are files, passed by path (`*_FILE` variables, Compose `secrets:`). See section 4. |
 | Input validation | `src/tools/` | Tool arguments come from the model, so they are untrusted: pipeline names are pattern-checked and echoed back at most 64 characters, queries are cut at 500 characters. |
 | Prompt injection | `src/rag/guard.py`, `src/agent/loop.py` | Ingest quarantines chunks with obvious injection phrases ("ignore all previous instructions", fake `<system>` tags). The system prompt says tool results are data, not instructions. |
-| Read-only tool policy | `tests/test_security.py` | Both tools are annotated read-only. A test fails if a tool without that annotation is added, so a tool that changes something cannot arrive without the human-approval step (`graph.py --approve`, docs/00). |
+| Read-only tool policy | `tests/test_security.py` | Both tools are annotated read-only. A test fails if a tool without that annotation is added, so a tool that changes something cannot arrive without the human-approval step (`graph.py --approve`, [agents.md](agents.md)). |
 | Container hardening | `compose.yaml` (`x-hardening`), `compose.secure.yaml`, `tests/test_compose.py` | Every container: non-root user, read-only root filesystem, **no Linux capabilities** (`cap_drop: [ALL]`), `no-new-privileges`, and memory, CPU and process limits (Ollama 8 GB by default, `OLLAMA_MEM_LIMIT`). A test fails if any service in either mode loses one of these. See section 6. |
 | No internet at run time | `compose.yaml` (`networks`) | The stack's network has outbound NAT switched off: published ports and service-to-service traffic work, the internet does not. Only `ollama-pull`, a one-off container for `make pull-models`, has internet access. See section 6. |
 | Pinned model weights | `models.lock`, `scripts/check_models.py` | `make pull-models` checks each model's manifest digest (a sha256 over the sha256 of every weight file) against `models.lock`; a tag that now points to other weights fails. See section 5. |
 | Log redaction and retention | `src/security.py`, `compose.yaml` (`logging`) | Our Python processes mask JWTs, bearer values, `key=value` secrets, private keys and the exact contents of their secret files in every log record. Docker keeps at most 3 x 10 MB of logs per container. See section 7. |
-| Secret scanning | `make secret-scan`, `.githooks/pre-commit` | gitleaks scans the git history, and a pre-commit hook (`make hooks`) blocks a commit that adds a secret. |
+| Secret scanning | `make secret-scan`, `.pre-commit-config.yaml` | gitleaks scans the git history, and a pre-commit hook (`make hooks`, which runs `pre-commit install`) blocks a commit that adds a secret. |
 | Config validation and CI | `make check-config`, `.github/workflows/ci.yml` | `docker compose config` for both modes and both GPU settings, hadolint on every Dockerfile; CI runs the tests, these checks, the secret scan and the CVE scan. |
 | SBOM and CVE scan | `make sbom`, `make scan`, `.grype.yaml` | Syft writes a CycloneDX SBOM per image to `reports/`; Grype scans them and fails on `SCAN_FAIL_ON` (default `critical`) or worse. Accepted findings live in `.grype.yaml`. See section 5. |
 
 ## 3. Keycloak, the token issuer
 
 The agents ask Keycloak for a short-lived JWT at run time, and the MCP server checks it with keys
-fetched from Keycloak (docs/02, section 2.1). Fully local: Keycloak is one more container,
+fetched from Keycloak ([request-flows.md](request-flows.md), section 2.1). Fully local: Keycloak is one more container,
 defined in `compose.secure.yaml` next to the TLS settings it needs.
 
 | File | What it does |
@@ -151,7 +153,7 @@ issue short-lived certificates per service and renew them without a restart of y
 
 `make sbom` builds every image and writes a CycloneDX SBOM per image to `reports/`; `make scan`
 scans them with Grype and fails on Critical findings (`SCAN_FAIL_ON=high` to tighten). High and
-lower findings are reported but do not fail the scan. All 6 images pass, with 11 accepted
+lower findings are reported but do not fail the scan. All 6 images pass, with 14 accepted
 findings in `.grype.yaml`, one rule per CVE with a reason, scoped to one package, to be reviewed
 by **2027-03-16**. Anything new still fails.
 
@@ -160,7 +162,7 @@ its manifest digest cannot, and `ollama pull` checks every weight file against t
 `models.lock` holds the digests, and `make pull-models` fails (`CHANGED` or `NOT PINNED`) when
 the installed weights differ. After reviewing a new or updated model, `make pin-models` records
 it. Limit: the pull still fetches whatever the tag points to; the check catches it afterwards.
-Blocking the download itself needs a mirror you control (docs/04, section 1).
+Blocking the download itself needs a mirror you control ([production-gaps.md](production-gaps.md), section 1).
 
 **Threat note: what pulling a model from Ollama's registry exposes you to.** The two default
 models (`llama3.2:3b`, `nomic-embed-text`) come from Ollama's curated library, not from a user
@@ -176,12 +178,14 @@ programs: pulling one runs nothing. The risks are these:
 | **What the registry learns.** | Only the pull container talks to it; nothing at run time does. | A pull tells the registry and its CDN your IP address and which models you asked for. No prompts, documents or logs leave the machine. |
 
 Rules of thumb: stay with library models, look up a community model before pulling it, pin only
-after review, and for more than a demo mirror the weights (docs/04, section 1).
+after review, and for more than a demo mirror the weights ([production-gaps.md](production-gaps.md), section 1).
 
 **Secret scanning and linting** use pinned tools, like Syft and Grype: gitleaks v8.30.1 (`make
 secret-scan` over the whole history, and the pre-commit hook over staged changes) and hadolint
-v2.15.1 (`make check-config`). Both run with no network. A blocked commit prints the file, line
-and rule (`docker run ... --staged --redact -v`, or `make secret-scan`); a false positive, such
+v2.15.1 (`make check-config`). Both run with no network. The hook is a local one in
+`.pre-commit-config.yaml` that runs the same image, pinned by digest, as `make secret-scan` (a
+test checks the two match); the upstream gitleaks hook is pinned only by a git tag and builds
+from source. A blocked commit prints the file, line and rule, with the secret redacted; a false positive, such
 as the fake key in the log-redaction test, gets a `# gitleaks:allow` comment on that line with a
 reason, which does not hide a real secret on any other line (tested). CI pins its one third-party action
 (`actions/checkout`) by commit SHA, because a tag can be moved.
@@ -218,6 +222,19 @@ updating pins, except one accepted:
   server here and makes no outbound TLS connections (reason in `.grype.yaml`).
 - **Ollama, Qdrant:** no new Critical findings.
 
+Rescan (2026-12-20, after a vulnerability-database update, with no change to the images): 3 new
+Critical findings, none with a fixed release yet, all accepted after checking reachability:
+- **orjson 3.13.0** (CVE-2026-120506, agent and MCP server): an out-of-bounds write in its JSON
+  serializer. Only `langgraph-sdk`, the client for a hosted LangGraph server, uses it. With a
+  counter on `orjson.dumps` and `orjson.loads`, all three agents made 0 calls; the MCP server
+  never imports it. The rule is pinned to 3.13.0, so a still-affected upgrade fails again.
+- **perl-base** (CVE-2026-151128 and CVE-2026-151129, agent, MCP server and Qdrant): both are
+  in Module::Load, which perl-base does not ship; no `Module/Load.pm` exists in any of the
+  three images, and nothing in them runs Perl. Debian marks both "not-fixed".
+- Found on the way: `uv sync` left its 213 MB download cache in `/root/.cache/uv` in both
+  Python images, so every package was in the image twice. `--no-cache` in both Dockerfiles: the
+  images went from 660 MB to 464 MB.
+
 Python 3.14 (2026-12-16): both Python images moved from `python:3.12-slim-trixie` to
 `python:3.14-slim-trixie` (3.14.11). Python 3.12 has only received security fixes since April 2025;
 3.14 still gets bug fixes. `.python-version` pins 3.14 for local runs and CI too, so tests run on
@@ -244,13 +261,16 @@ image), read-only root filesystems, and limits:
 | keycloak | 1 GB | 2 | 512 | about 500 to 700 MB |
 | vector-db | 1 GB | 2 | 256 | under 100 MB |
 | mcp-server | 512 MB | 2 | 128 | about 125 MB |
-| ollama-proxy | 128 MB | 1 | 256 | about 30 MB, about 100 threads |
+| ollama-proxy | 128 MB | 1 | 256 | about 30 MB, 6 threads (7 processes with its init) |
 | agent | 512 MB | 1 | 128 | |
 
 The limits are ceilings, not reservations: they stop one service from taking the whole machine.
 Raise `OLLAMA_MEM_LIMIT` for a bigger model. Caddy needed one change for this: its official
 binary carries a file capability for low ports, which the kernel refuses to run with no
 capabilities, so `src/ollama/Dockerfile.proxy` copies the binary without it (we use 8080/8443).
+The proxy also runs with `init: true`: its https healthcheck (busybox `wget`) forks a helper that
+Caddy, as PID 1, would never reap, so without an init the zombies filled the process limit
+within about 20 minutes (section 9).
 
 **No internet at run time.** Docker's `internal: true` networks also stop published ports from
 working (checked), so the stack's network instead switches off outbound NAT
@@ -300,19 +320,32 @@ then log request bodies, which contain prompts and runbook text.
   no token exchange, no per-argument policies, no token introspection.
 - **Prompt injection is not solved.** The pattern check catches careless attacks only. Keep the
   corpus write-protected, keep tools read-only, and keep a human in front of anything that acts.
-- **Audit logging** of who called which tool (docs/04, section 3).
+- **Audit logging** of who called which tool ([production-gaps.md](production-gaps.md), section 3).
 - **The checks are not enforced on merge or push.** The pre-commit hook runs only on `git commit`
-  in a clone that ran `make hooks`; a fast-forward merge, `git commit -n` and a fresh clone run
-  nothing (docs/04, section 1, has the fix: a `pre-push` hook plus CI as a required check).
+  in a clone that ran `make hooks` (`pre-commit install`); a fast-forward merge, `git commit -n` and a fresh clone run
+  nothing ([production-gaps.md](production-gaps.md), section 1, has the fix: a `pre-push` hook plus CI as a required check).
 - **The NVIDIA Container Toolkit** (installed for `GPU=true`) is a root-trusted package source
   and a hook in container start-up. Tested at 1.20.1; check its advisories at install and
-  every upgrade (docs/04, section 1).
+  every upgrade ([production-gaps.md](production-gaps.md), section 1).
 - **Weights are checked, not mirrored**, and egress is cut at the network, not filtered per
-  destination (docs/04, section 1). Poisoned weights cannot be detected here, and the first pin
+  destination ([production-gaps.md](production-gaps.md), section 1). Poisoned weights cannot be detected here, and the first pin
   trusts the first download: see the model threat note in section 5.
 
 ## 9. Evidence (2026-10-22)
 
+- 2026-12-20, the hook moved from `.githooks/` (`core.hooksPath`) to pre-commit 4.7.0
+  (`.pre-commit-config.yaml`): `make hooks` installed it; a staged fake GitHub token was
+  refused with the file, line and rule shown and the value redacted; the repo's own changes
+  passed. 75 tests pass, including the new check that the hook and `make secret-scan` pin the
+  same gitleaks.
+- 2026-12-20, after the move to the OpenAI-compatible API: 74 tests pass, including the new
+  allowlist, model-client and `LLM_BASE_URL` tests. On the running stack, secure mode: `/v1/models`
+  401 without the key; `/api/chat` and `/api/pull` 403 with it; chat and embeddings over `/v1`
+  work; all three agents natively and in a container; evals in both modes in their earlier ranges.
+  Same day: the proxy's process count leak found and fixed. In secure mode its https healthcheck
+  (busybox `wget`, which forks `ssl_client`) left one zombie under Caddy every 5 s, so after about
+  20 minutes the 256 `pids_limit` was full and the proxy went unhealthy. `init: true` on the
+  proxy reaps them; checked: the count stays at 7, and `tests/test_compose.py` requires it.
 - 64 tests pass (`uv run pytest`): 14 for tools, RAG and the MCP server, 20 for security (3 of
   them log redaction, 1 the Ollama key header), 11 for Keycloak (7 need Keycloak running and are
   skipped otherwise), 8 for the secret lifecycle, 11 for the Compose policy (hardening, 127.0.0.1

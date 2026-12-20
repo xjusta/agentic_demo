@@ -1,0 +1,40 @@
+# Part 12: Optional: GPU and other models
+
+> **Part 12 of 14** · Stage 5: Beyond the laptop · About 20 min · Before this: [Part 11](11-tests-and-supply-chain.md) · [All parts](README.md)
+
+## Use an NVIDIA GPU
+
+On a CPU an answer takes 2 to 15 seconds; with a GPU it is several times faster.
+
+**Do:** install the NVIDIA Container Toolkit first ([portability, "GPU"](../deep-dives/portability.md#gpu-a-switch-is-built-and-tested-on-one-machine)), then:
+```
+make start GPU=true
+```
+Check that it worked: ask a question, then run `docker compose exec ollama ollama ps`. It should
+say `100% GPU`. Go back with `make start GPU=false`.
+
+## Try another model
+
+**Do:**
+1. In `.env`, set `CHAT_MODEL=qwen3:8b` (or another tool-capable model from
+   https://ollama.com/library).
+2. `make pull-models`. It downloads the model, then reports it as `NOT PINNED`, because it isn't
+   in `models.lock`. That's on purpose: a model is a dependency, and you review it before you
+   trust it.
+3. `make pin-models` records it, then `make eval AGENT=loop` compares it with the default.
+
+A bigger model needs more memory. Raise `OLLAMA_MEM_LIMIT` in `.env` (default `8g`), then run
+`make up`.
+
+To go back, set `CHAT_MODEL=llama3.2:3b` again, and run `git restore models.lock` if you
+pinned.
+
+> **At work:** GPUs live on dedicated nodes (in Kubernetes, with NVIDIA's device plugin), and
+> serving many users at once is vLLM's job, not Ollama's. Choose a model by its eval score and
+> its cost on *your* questions, not by a leaderboard.
+
+---
+
+**Next:** [Part 13: From this demo to real work](13-from-demo-to-real-work.md) → · ← [Part 11](11-tests-and-supply-chain.md) · [All parts](README.md)
+
+**Stuck?** Run `make doctor`, then see [troubleshooting](../reference/troubleshooting.md). **Go deeper:** [portability, GPU](../deep-dives/portability.md).

@@ -23,11 +23,13 @@
 	# Only the calls this repo makes. Everything else, above all the model-management API
 	# (/api/pull, /api/create, /api/delete, /api/copy, /api/push, /api/blobs), gets a 403, so a
 	# client that reaches this proxy can use the models but not replace or delete them.
-	#   chat: agents (ChatOllama)   embed: RAG   tags: scripts/check_models.py
-	#   show: ChatOllama's optional model check   / and version: health checks
+	#   /v1/chat/completions: the agents   /v1/embeddings: RAG   /v1/models: list models
+	#   (the OpenAI-compatible API, src/llm.py)   /api/tags: scripts/check_models.py, make doctor
+	#   / and /api/version: health checks
 	#
 	# And an API key, since Ollama has none: clients send `Authorization: Bearer <key>` with
-	# the key from secrets/ollama_api_key (src/security.py, ollama_headers). Caddy reads the file
+	# the key from secrets/ollama_api_key (the OpenAI client's api_key, src/llm.py; for the
+	# Ollama jobs, src/security.py ollama_headers). Caddy reads the file
 	# on each request. Only `/` ("Ollama is running", for the healthcheck) needs no key.
 	handle / {
 		reverse_proxy ollama:11434
@@ -36,7 +38,7 @@
 	handle @no_key {
 		respond "missing or wrong API key" 401
 	}
-	@allowed path /api/version /api/tags /api/show /api/chat /api/embed
+	@allowed path /api/version /api/tags /v1/chat/completions /v1/embeddings /v1/models
 	handle @allowed {
 		reverse_proxy ollama:11434
 	}

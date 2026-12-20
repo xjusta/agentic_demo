@@ -1,8 +1,10 @@
-# 00 - The agents: loop, graph and prebuilt
+# The agents: loop, graph and prebuilt
+
+> **Deep dive**, optional. Best read after [Part 8](../course/08-langgraph.md). [Back to the course](../course/README.md)
 
 This repo builds one agent three times, from least to most abstraction. All three use the same
 tools, system prompt, iteration limit and evals, so any difference between them comes from how
-they are built, not from what they know. How to run each one: [reference.md, "Run the agents"](reference.md#5-run-the-agents).
+they are built, not from what they know. How to run each one: [reference, "Run the agents"](../reference/commands.md#run-the-agents).
 
 | File | Name means | What you learn from it |
 |---|---|---|
@@ -51,7 +53,7 @@ not used here, because it ties the tool server to the agent's machine.
 **Health and auth.** `GET /healthz` returns `ok`, for Compose and Kubernetes readiness checks;
 it needs no token. Everything else needs a JWT from Keycloak in secure mode (the default), and
 each tool needs its own scope. The single place for this is `auth_from_env()` in `server.py`.
-Details: [01-security.md](01-security.md).
+Details: [security.md](security.md).
 
 **Why the tool docstrings matter.** The model decides which tool to call from the tool's name
 and description only. Vague descriptions give wrong tool choices. This is the most common cause
@@ -59,8 +61,9 @@ of a "bad" agent.
 
 ## 3. `loop.py`: the agent by hand
 
-About 40 lines of logic, no framework. The only libraries are the Ollama client (talk to the
-model) and the MCP client (talk to the tool server). Read `run_agent` top to bottom:
+About 40 lines of logic, no framework. The only libraries are the OpenAI client (talk to the
+model over the OpenAI-compatible API, `src/llm.py`) and the MCP client (talk to the tool
+server). Read `run_agent` top to bottom:
 
 1. **List the tools** from the MCP server and describe them to the model as JSON schemas. The
    model never sees our Python code, only each tool's name, description and parameters.
@@ -92,7 +95,7 @@ START ──► [model] ──tool call?──yes──► [tools] ──┐
 | `recursion_limit` | step cap | `MAX_ITERATIONS` |
 
 `build_graph()` has a comment on each piece saying which lines of `loop.py` it replaces:
-`ChatOllama(...).bind_tools(tools)` replaces the hand-built tool schemas, the `model` node
+`llm.chat_model().bind_tools(tools)` replaces the hand-built tool schemas, the `model` node
 replaces the model call, `ToolNode` replaces the `for call in reply.tool_calls:` block, and
 `route_after_model` is the "tool call?" check.
 
@@ -123,7 +126,7 @@ Things to know:
 - Approval needs a keyboard, so it runs natively, not through `make run-container`. The evals
   do not use it.
 - Every tool is read-only today, and a test fails if a tool without the read-only annotation is
-  added (docs/01). A tool that changes something must go through this approval step.
+  added ([security.md](security.md)). A tool that changes something must go through this approval step.
 
 ## 5. `prebuilt.py`: the shortcut
 
@@ -160,7 +163,13 @@ repo follows the current docs instead:
 - MCP server: the standalone `fastmcp` 4.1.0 package. Using `fastmcp` on both sides keeps one
   library. `loop.py` uses the `fastmcp` client directly, with no LangChain.
 - graph building blocks: `StateGraph`, `MessagesState`, `ToolNode` from `langgraph`
-- model: `langchain_ollama.ChatOllama` with `bind_tools`
+- model: the OpenAI-compatible API everywhere (`src/llm.py`): the `openai` client in `loop.py`
+  and for the embeddings, `langchain_openai.ChatOpenAI` with `bind_tools` in `graph.py` and
+  `prebuilt.py`, with `use_responses_api=False` (Chat Completions, which Ollama, vLLM and most
+  providers serve). Until 2026-12 the repo used Ollama's own API (`ollama` client, `ChatOllama`).
+  The temperature is set explicitly (0.8, Ollama's own default), because Ollama's `/v1`
+  defaults to 1.0; with it, the eval scores stayed in the same range (reference, "Evals"). The
+  `ollama` package is still used, only for the model pin check and `make doctor`.
 - approval: `langgraph.types.interrupt` / `Command` and
   `langgraph.checkpoint.memory.InMemorySaver`
 
@@ -186,4 +195,4 @@ in this order:
 The lesson: look at which tool was (not) called and why before reaching for a bigger model. The
 LangGraph versions share the prompt, so all three agents improve together. This is why the repo
 has evals: you cannot judge an agent by reading one answer. Caveat: eight questions and one small
-model is a smoke test, and a prompt tuned on these questions may overfit them (docs/04, section 8).
+model is a smoke test, and a prompt tuned on these questions may overfit them ([production-gaps.md](production-gaps.md), section 8).

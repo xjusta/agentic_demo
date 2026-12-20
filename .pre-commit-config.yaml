@@ -1,0 +1,25 @@
+# Git hooks, run by pre-commit (https://pre-commit.com) before every `git commit`.
+# Turn them on once per clone: `make hooks` (runs `uv run pre-commit install`).
+# Run them on demand, on what is staged: `uv run pre-commit run`. The whole git history: `make secret-scan`.
+#
+# gitleaks blocks a commit that adds a secret (a key, a token, a password). It scans only what is
+# staged, with no network access. A false positive (a fake value in a test, say): put
+# `gitleaks:allow` in a comment on that line, with a reason, and re-stage. `git commit -n` skips
+# the hooks: only as a last resort, since CI runs `make secret-scan` on every push anyway.
+#
+# Why a local hook and not the upstream one (repo: https://github.com/gitleaks/gitleaks)?
+# The upstream hook is pinned by a git tag, which can be moved, and builds gitleaks from source.
+# This one runs the same image as `make secret-scan`, pinned by digest (see GITLEAKS in the
+# Makefile; tests/test_security.py checks the two stay the same).
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (block commits that add a secret)
+        language: docker_image
+        entry: >-
+          --network none -e HOME=/tmp
+          zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git . --pre-commit --staged --redact --verbose --no-banner
+        pass_filenames: false
+        stages: [pre-commit]

@@ -1,26 +1,28 @@
-# Reference: commands, switches, configuration, troubleshooting
+# Reference: commands, switches, configuration
 
-Look things up here. To learn the repo step by step, follow [walkthrough.md](walkthrough.md);
+Look things up here. To learn the repo step by step, follow the [course](../course/README.md);
 it links here instead of repeating these details. **Keep each fact on this page only:** when a
 target, switch, default or port changes, update it here, in the same change.
 
+Also in this folder: [troubleshooting](troubleshooting.md), the [glossary](glossary.md) and the
+[tech stack](tech-stack.md) (what each piece of software is).
+Installing the tools is [course Part 0](../course/00-prerequisites.md).
+
 ## Contents
 
-1. [Architecture](#1-architecture)
-2. [Prerequisites and installing the tools](#2-prerequisites-and-installing-the-tools)
-3. [Set up and start](#3-set-up-and-start)
-4. [Security modes](#4-security-modes)
-5. [Run the agents](#5-run-the-agents)
-6. [Evals](#6-evals)
-7. [Tests, checks and supply-chain scan](#7-tests-checks-and-supply-chain-scan)
-8. [Every `make` target](#8-every-make-target)
-9. [Every switch](#9-every-switch)
-10. [Configuration](#10-configuration)
-11. [Troubleshooting](#11-troubleshooting)
-12. [State and teardown](#12-state-and-teardown)
-13. [Repository layout](#13-repository-layout)
+- [Architecture](#architecture)
+- [Set up and start](#set-up-and-start)
+- [Security modes](#security-modes)
+- [Run the agents](#run-the-agents)
+- [Evals](#evals)
+- [Tests, checks and supply-chain scan](#tests-checks-and-supply-chain-scan)
+- [Every `make` target](#every-make-target)
+- [Every switch](#every-switch)
+- [Configuration](#configuration)
+- [State and teardown](#state-and-teardown)
+- [Repository layout](#repository-layout)
 
-## 1. Architecture
+## Architecture
 
 ```
  agent (loop | graph | prebuilt)
@@ -29,7 +31,8 @@ target, switch, default or port changes, update it here, in the same change.
  mcp-server ──► src/tools ──┬─► get_pipeline_status (mock data)
    (fastmcp)                └─► search_runbooks ──► Qdrant  (VECTOR_DB_URL)
                                         │
- agent ──────────► Ollama (chat)        └─ embeddings ──► Ollama (OLLAMA_BASE_URL)
+ agent ──────────► model API (chat)     └─ embeddings ──► model API
+                   (LLM_BASE_URL: OpenAI-compatible /v1, served by Ollama via ollama-proxy)
 ```
 
 | Container | Role |
@@ -42,131 +45,9 @@ target, switch, default or port changes, update it here, in the same change.
 | `agent` | optional (Compose profile `agent`); the agents also run natively with `uv run`, using the same environment variables |
 
 In secure mode every arrow is TLS. Who talks to whom, with which credential:
-[02-current-flow.md](02-current-flow.md).
+[request flows](../deep-dives/request-flows.md).
 
-## 2. Prerequisites and installing the tools
-
-**Platform: Linux, or Windows through WSL2.** This is a Linux-based demo. Tested on WSL2 with
-Ubuntu 24.04 and Docker Engine 28.5, installed inside WSL. Any recent Linux with Docker should
-work. macOS and plain Windows (PowerShell or cmd) are not supported: the Makefile and the
-commands in the guides use bash and GNU tools (for example GNU `sed -i`).
-
-### What you need
-
-| Need | Why |
-|---|---|
-| Docker Engine with the Compose plugin | runs all the services |
-| `uv` 0.13.16 or newer | Python package manager; installs the pinned Python (`.python-version`) and libraries itself |
-| `make`, `git`, `curl`, `python3` | run the targets, get the code; `curl` and `python3` are used in the walkthrough's exercises |
-| Disk: about 6 GB | images plus about 2.3 GB of models |
-| RAM: 8 GB or more for Docker | Keycloak adds about 550 MiB; on a small machine use plain mode |
-| CPU: any; GPU optional | see "Speed" below |
-
-You don't need to install Python for the project: uv downloads the exact version. The system
-`python3` is only used for small one-liners in the walkthrough.
-
-### Step 1 (Windows only): WSL2
-
-Skip this on Linux.
-
-1. In PowerShell **as Administrator**:
-   ```
-   wsl --install -d Ubuntu-24.04
-   ```
-   Restart when asked, then open "Ubuntu 24.04" from the Start menu and create a user.
-   Microsoft's guide: https://learn.microsoft.com/en-us/windows/wsl/install
-2. **Memory.** By default WSL gets half of the machine's RAM; on a 16 GB laptop that is 8 GB,
-   just enough. To give it more, create `C:\Users\<you>\.wslconfig`:
-   ```
-   [wsl2]
-   memory=12GB
-   ```
-   then run `wsl --shutdown` in PowerShell and reopen Ubuntu. Check with `free -g` inside WSL.
-3. **systemd** must be on (Docker Engine needs it). Ubuntu 24.04 from `wsl --install` has it on;
-   check that `/etc/wsl.conf` contains:
-   ```
-   [boot]
-   systemd=true
-   ```
-   If you had to add it, run `wsl --shutdown` and reopen Ubuntu.
-4. **Work inside the Linux file system**, for example `~/projects`, never under `/mnt/c/...`.
-   On `/mnt/c` file permissions don't work (the secret files need them) and everything is much
-   slower.
-
-From here on, every command runs in the Ubuntu (WSL) terminal.
-
-### Step 2: Docker Engine and Compose
-
-Follow Docker's guide for your distribution; for Ubuntu (also in WSL):
-https://docs.docker.com/engine/install/ubuntu/ . At the time of writing it is:
-```
-sudo apt-get update
-sudo apt-get install -y ca-certificates curl
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
-  https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
-  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-sudo apt-get update
-sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-```
-
-Then let your user run Docker without `sudo`, and check:
-```
-sudo usermod -aG docker $USER
-newgrp docker                  # or log out and in again (in WSL: close and reopen the terminal)
-docker run --rm hello-world
-docker compose version
-```
-
-Being in the `docker` group is equivalent to root on this machine. That is normal for a
-development machine, but don't do it on a shared server.
-
-**Docker Desktop instead?** It also works, with "WSL integration" switched on for your Ubuntu
-distribution (Settings, Resources, WSL integration). Use one or the other, not both: two Docker
-daemons fight over the same `docker` command.
-
-### Step 3: make, git, curl, python3
-
-Usually already there on Ubuntu; install any that is missing:
-```
-sudo apt-get install -y make git curl python3
-```
-
-### Step 4: uv
-
-```
-curl -LsSf https://astral.sh/uv/0.13.16/install.sh | sh
-```
-Open a new terminal (the installer adds `~/.local/bin` to your `PATH`), then check with
-`uv --version`. Already have an older uv: `uv self update`. Read a script before you pipe it
-into `sh` if you are unsure; uv's other install options: https://docs.astral.sh/uv/ .
-
-### Step 5 (optional): NVIDIA GPU
-
-Only with an NVIDIA card. On WSL, install the normal Windows NVIDIA driver (never a Linux driver
-inside WSL), then the NVIDIA Container Toolkit inside WSL. Steps and checks:
-[03-portability.md](03-portability.md), "GPU". Without it, use the default `GPU=false`.
-
-### Check everything
-
-```
-docker --version && docker compose version && docker run --rm hello-world > /dev/null && echo "docker ok"
-uv --version
-make --version | head -1
-git --version
-free -g                        # "total" on the Mem line: 8 or more
-df -h ~                        # 6 GB or more free
-```
-
-### Speed
-
-CPU only is fine. On a 16-core machine `llama3.2:3b` generates about 26 tokens/s, and a full
-agent answer takes roughly 2 to 15 s; a laptop with fewer cores is slower. With a GPU
-(`make start GPU=true`; tested on an RTX 5070 Ti) the 8 evals take about 5 s instead of 47 s.
-
-## 3. Set up and start
+## Set up and start
 
 ```
 make start                 # default: secure mode with Keycloak
@@ -187,15 +68,15 @@ make start GPU=true        # optional: run Ollama on an NVIDIA GPU (default GPU=
 4. `make ingest`: chunks, embeds and loads the runbooks into Qdrant.
 
 Each step also runs on its own. Running `make start` again is safe: existing secrets, models and
-data are kept. Check it works: `make run Q="Why did build-api fail?"`.
+data are kept. Check it works: `make doctor`, then `make run Q="Why did build-api fail?"`.
 
 `GPU=true` needs the NVIDIA Container Toolkit on the host; `make up` stops with instructions if
 Docker has no `nvidia` runtime. It is independent of the security mode. Install steps for WSL2,
-safety notes and measured speed: [03-portability.md](03-portability.md), "GPU". Check it worked:
+safety notes and measured speed: [portability, "GPU"](../deep-dives/portability.md#gpu-a-switch-is-built-and-tested-on-one-machine). Check it worked:
 `docker compose exec ollama ollama ps` should say `100% GPU` after a question (the chat model
 loads on the first request).
 
-## 4. Security modes
+## Security modes
 
 | Mode | `MODE=` | File | Use it when |
 |---|---|---|---|
@@ -211,12 +92,12 @@ make mode MODE=keycloak    # and back
 Switching keeps the old `.env` as `.env.bak` and keeps the volumes, so models and vectors are not
 downloaded or ingested again. By hand it is `make down`, `cp <file> .env`, `make up`, in that
 order (`make down` must still see the old `.env`). What each mode protects, and why:
-[01-security.md](01-security.md).
+[security](../deep-dives/security.md).
 
-## 5. Run the agents
+## Run the agents
 
 The same agent, built three ways, with the same tools, prompt, iteration limit and evals. What
-each one teaches: [00-agents.md](00-agents.md).
+each one teaches: [agents](../deep-dives/agents.md).
 
 | `AGENT=` | File | How it is built | Use it to |
 |---|---|---|---|
@@ -251,43 +132,52 @@ container first, both use port 8000).
 Two warnings are expected and harmless: `LangChainBetaWarning` (the MCP client is marked beta)
 and Qdrant's `Failed to obtain server version`.
 
-## 6. Evals
+## Evals
 
 `evals/questions.jsonl` has 8 questions. A question passes when every expected tool was called
 and the answer contains every expected string. It is a smoke test, not a benchmark.
 
 Results with `llama3.2:3b` after tuning the prompt and tool descriptions
-([00-agents.md](00-agents.md), section 8), one number per run:
+([agents](../deep-dives/agents.md), section 8), one number per run, over the OpenAI-compatible
+API at temperature 0.8 (secure mode, CPU, 2026-12-20):
 
 | Agent | Passed |
 |---|---|
-| loop | 7/8, 5/8 |
-| graph | 7/8, 8/8, 8/8 |
+| loop | 7/8, 6/8 |
+| graph | 7/8, 5/8, 8/8, 7/8, 7/8 |
 | prebuilt | 8/8, 7/8 |
 
-Runs in secure mode with Keycloak tokens land in the same range ([01-security.md](01-security.md),
+Plain mode, same day: loop 7/8, 7/8; graph 5/8, 7/8; prebuilt 7/8, 7/8.
+
+Before the move to that API (Ollama's own API): loop 7/8, 5/8; graph 7/8, 8/8, 8/8; prebuilt
+8/8, 7/8. The same range.
+
+Runs in secure mode with Keycloak tokens land in the same range ([security](../deep-dives/security.md),
 section 9). Results vary between runs, so run each agent more than once.
 
-## 7. Tests, checks and supply-chain scan
+## Tests, checks and supply-chain scan
 
 ```
 uv run pytest              # unit tests; the 7 live Keycloak tests skip unless Keycloak is running
 make check-config          # compose config for every mode and GPU setting, Dockerfile lint
 make secret-scan           # gitleaks over the whole git history
-make hooks                 # once per clone: a pre-commit hook that blocks commits adding a secret
-                           # (false positive? add `# gitleaks:allow` and a reason on that line)
+make hooks                 # once per clone: turns on the hooks in .pre-commit-config.yaml, so a
+                           # commit that adds a secret is refused (false positive? add
+                           # `# gitleaks:allow` and a reason on that line)
+uv run pre-commit run      # run the hooks now, on what is staged
 make sbom && make scan     # SBOM per image to reports/, then a CVE scan (fails on Critical)
 ```
 
 None of these needs the stack running. CI (`.github/workflows/ci.yml`) runs the same commands on
 every push and pull request. Accepted scan findings, with reasons and a review date, are in
-`.grype.yaml` ([01-security.md](01-security.md), section 5).
+`.grype.yaml` ([security](../deep-dives/security.md), section 5).
 
-## 8. Every `make` target
+## Every `make` target
 
 | Target | What it does | Switches |
 |---|---|---|
 | `make start` | everything: mode, services, models, data | `MODE`, `GPU` |
+| `make doctor` | checks the setup in course order and prints the next fix; changes nothing | |
 | `make mode` | shows the mode; with `MODE=`, switches to it | `MODE`, `GPU` |
 | `make up` | builds and starts the services, waits until healthy (runs `make secrets` first in secure mode) | |
 | `make down` | stops the containers, keeps the data | |
@@ -304,12 +194,12 @@ every push and pull request. Accepted scan findings, with reasons and a review d
 | `make secrets-rotate` | replaces every secret and certificate, recreates the running containers | |
 | `make check-config` | validates Compose files for every mode and GPU setting, lints Dockerfiles | |
 | `make secret-scan` | scans the git history for secrets | |
-| `make hooks` | installs the pre-commit secret scan | |
+| `make hooks` | once per clone: `pre-commit install`, which turns on the hooks in `.pre-commit-config.yaml` (a secret scan of every commit) | |
 | `make sbom` | writes an SBOM per image to `reports/` | |
 | `make scan` | CVE scan of the SBOMs | `SCAN_FAIL_ON` |
 | `make clean` | stops everything and deletes the volumes | |
 
-## 9. Every switch
+## Every switch
 
 Set a switch on the command line (`make run AGENT=graph`), or as a line in `.env` to keep it.
 
@@ -320,7 +210,10 @@ Set a switch on the command line (`make run AGENT=graph`), or as a line in `.env
 | `AGENT` | `loop`, `graph`, `prebuilt` | `loop` | `run`, `run-container`, `eval` |
 | `Q` | any question, in quotes | a built-in question | `run`, `run-container` |
 | `APPROVE` | `true` | off | `run` with `AGENT=graph`: asks before every tool call |
-| `CHAT_MODEL` | an Ollama model tag | `llama3.2:3b` | the agents, `pull-models` |
+| `CHAT_MODEL` | a model name the model API serves (with Ollama: a model tag) | `llama3.2:3b` | the agents, `pull-models` |
+| `LLM_BASE_URL` | an OpenAI-compatible API's URL, ending in `/v1` | the proxy, `http(s)://127.0.0.1:11435/v1` | the agents, RAG |
+| `LLM_API_KEY_FILE` | a file holding that API's key | plain: none; secure: `secrets/ollama_api_key` | the agents, RAG |
+| `LLM_TEMPERATURE` | a number, 0 = least random | `0.8` | the agents |
 | `EMBED_MODEL` | an Ollama embedding model | `nomic-embed-text` | RAG, `pull-models`; run `make ingest` after a change |
 | `OLLAMA_MEM_LIMIT` | a Docker memory size | `8g` | the `ollama` container |
 | `OLLAMA_CPUS` | number of CPUs | `0` (no limit) | the `ollama` container |
@@ -328,16 +221,23 @@ Set a switch on the command line (`make run AGENT=graph`), or as a line in `.env
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING` | `INFO` | `ingest`, `mcp` |
 
 Without `make`, the graph agent's `--approve` flag does what `APPROVE=true` does
-([section 5](#5-run-the-agents)).
+([run the agents](#run-the-agents)).
 
-## 10. Configuration
+## Configuration
 
 Everything is an environment variable, set in `.env` (copied from the mode's file). The files
 hold no secret values, only paths to files in `secrets/`.
+- **The model API:** the agents and RAG reach the model only through the OpenAI-compatible API
+  (`src/llm.py`): `LLM_BASE_URL`, `LLM_API_KEY_FILE`, `LLM_TEMPERATURE`. Pointing them at vLLM or
+  a hosted API is a change here and, for the `mcp-server` and `agent` containers, in the Compose
+  files, not in code
+  ([course Part 13](../course/13-from-demo-to-real-work.md#step-133-what-changes)).
+  `OLLAMA_BASE_URL` and `OLLAMA_API_KEY_FILE` are Ollama's own API, used only by the model pin
+  check and `make doctor`.
 - **Models:** `CHAT_MODEL`, `EMBED_MODEL`. Change them, then `make pull-models`; a new model fails
   the check as `NOT PINNED` until you review it and run `make pin-models` (records it in
   `models.lock`, which you commit).
-- **Limits:** every container has memory, CPU and process limits ([01-security.md](01-security.md),
+- **Limits:** every container has memory, CPU and process limits ([security](../deep-dives/security.md),
   section 6). Ollama's is 8 GB; raise `OLLAMA_MEM_LIMIT` (and optionally set `OLLAMA_CPUS`) in
   `.env` for a bigger model, then `make up`.
 - **Host ports** (all on `127.0.0.1`):
@@ -352,27 +252,9 @@ hold no secret values, only paths to files in `secrets/`.
 - **Python:** `.python-version` pins the exact version for local runs, CI and the images. To
   update, change it together with the base-image digest in both Dockerfiles (and uv, if it does
   not know the new version yet); a mismatch fails the image build
-  ([01-security.md](01-security.md), "Python 3.14").
+  ([security](../deep-dives/security.md), "Python 3.14").
 
-## 11. Troubleshooting
-
-| Symptom | Cause and fix |
-|---|---|
-| `KeyError: 'CHAT_MODEL'` on a direct `uv run` | `.env` is not loaded: `set -a; source .env; set +a` |
-| Connection error to `127.0.0.1:8443` (the token request) | Keycloak is not up: `make up` |
-| 401 from the MCP server | `.env` is plain mode but the stack is secure, so no token is sent: `make mode` to check |
-| Connection refused, or an https/http mismatch | the stack is down or runs in the other mode: `make mode`, then `make up` |
-| TLS or certificate errors after a long break | an expired certificate: `make secrets-status`, then `make up` |
-| `CERTIFICATE_VERIFY_FAILED: Missing Authority Key Identifier` | certificates from before the Python 3.14 move: `make up` re-issues them |
-| Model not found | `make pull-models` |
-| 401 from the Ollama proxy (port 11435) | no or wrong Ollama key: `.env` needs `OLLAMA_API_KEY_FILE=secrets/ollama_api_key` (copy it from `.env.example`), then `make secrets` and `make up` |
-| 403 from the Ollama proxy | the call is not on its allowlist (model management such as pull or delete is blocked on purpose; `make pull-models` uses its own container). A new endpoint: add it to both Caddyfiles in `src/ollama/` |
-| `NOT PINNED` or `CHANGED` after `make pull-models` | a new model, or the tag now points to other weights: review, then `make pin-models` |
-| Ollama restarts or is killed while answering | it hit its memory limit: raise `OLLAMA_MEM_LIMIT` in `.env`, then `make up` |
-| `search_runbooks` returns nothing | `make ingest` |
-| Image build fails with `No interpreter found for Python 3.x.y` | `.python-version` and the base image disagree: see [section 10](#10-configuration), "Python" |
-
-## 12. State and teardown
+## State and teardown
 
 Two named volumes hold the only state:
 - `ollama-models`: downloaded models (re-download with `make pull-models`)
@@ -381,7 +263,7 @@ Two named volumes hold the only state:
 `make down` stops containers and keeps data. `make clean` stops everything **and deletes both
 volumes**. Generated secrets live in `secrets/` (gitignored).
 
-Secret commands (secure mode, details in [01-security.md](01-security.md), section 4):
+Secret commands (secure mode, details in [security](../deep-dives/security.md), section 4):
 ```
 make secrets-status        # when does each certificate expire?
 make secrets               # create what is missing, renew certificates expiring within 30 days
@@ -391,7 +273,7 @@ make secrets-rotate        # replace everything and recreate the running contain
 `make up` runs `make secrets` for you, so certificates are renewed before they expire and the
 containers are recreated to load them. If the stack was left down for months, just `make up`.
 
-## 13. Repository layout
+## Repository layout
 
 | Path | What is in it |
 |---|---|
@@ -401,11 +283,13 @@ containers are recreated to load them. If the stack was left down for months, ju
 | `src/agent/` | the three agents |
 | `src/security.py` | TLS and token settings for the clients |
 | `src/keycloak/`, `src/ollama/` | image builds (Keycloak, Ollama and its Caddy proxy) |
-| `scripts/` | local secrets, the model check |
+| `scripts/` | local secrets, the model check, `make doctor` |
 | `data/corpus/` | the runbooks |
 | `evals/` | eval questions and runner |
 | `tests/` | unit tests |
-| `docs/` | concepts and this reference |
-| `.githooks/`, `.github/workflows/` | pre-commit secret scan, CI |
+| `docs/course/` | the course, numbered parts 00 to 14 |
+| `docs/deep-dives/` | design, security and production details behind the parts |
+| `docs/reference/` | this page, troubleshooting, glossary, tech stack |
+| `.pre-commit-config.yaml`, `.github/workflows/` | git hooks (secret scan before each commit), CI |
 | `deploy/` | empty placeholder for future Kubernetes manifests |
 | `models.lock` | pinned model digests |

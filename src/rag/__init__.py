@@ -1,16 +1,16 @@
 """RAG: ingest the runbooks into Qdrant (ingest.py) and search them (retrieve.py).
 
 This file holds what both halves share: configuration from environment variables and the
-embedding call. Services are found only through env vars (12-factor), so moving Ollama or
-Qdrant to another host is a config change, not a code change.
+embedding call. Services are found only through env vars (12-factor), so moving the model
+server or Qdrant to another host is a config change, not a code change.
 """
 
 import os
 
-import ollama
 from qdrant_client import QdrantClient
 
-from security import ollama_headers, read_secret, tls_verify
+import llm
+from security import read_secret, tls_verify
 
 COLLECTION = "runbooks"
 
@@ -31,11 +31,11 @@ QUERY_PREFIX = "search_query: "
 
 
 def embed(texts: list[str], prefix: str) -> list[list[float]]:
-    """Turn texts into vectors using the Ollama embedding model (one model runtime for all)."""
-    client = ollama.Client(host=env("OLLAMA_BASE_URL"), verify=tls_verify(),
-                           headers=ollama_headers())
-    response = client.embed(model=env("EMBED_MODEL"), input=[prefix + t for t in texts])
-    return [list(v) for v in response.embeddings]
+    """Turn texts into vectors with the embedding model, over the OpenAI-compatible API
+    (`/v1/embeddings`, the same server as the chat model; src/llm.py)."""
+    response = llm.sync_client().embeddings.create(model=env("EMBED_MODEL"),
+                                                   input=[prefix + t for t in texts])
+    return [item.embedding for item in response.data]
 
 
 def qdrant() -> QdrantClient:

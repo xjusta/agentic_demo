@@ -5,27 +5,25 @@
 
 Which API this is, and why: current LangChain docs use `langchain.agents.create_agent`. Many
 older tutorials use `langgraph.prebuilt.create_react_agent`; that still exists in the installed
-version but is the older entry point, so it is not used here. See docs/00-agents.md.
+version but is the older entry point, so it is not used here. See docs/deep-dives/agents.md.
 """
 
-import os
 
 from langchain.agents import create_agent
 from langchain.mcp import MCPAdapter
 from langchain_core.messages import AIMessage, HumanMessage
-from langchain_ollama import ChatOllama
 from langgraph.errors import GraphRecursionError
 
 from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
-from security import mcp_client, ollama_headers, tls_verify  # connection settings only (TLS, token): docs/01
+import llm  # how to reach the model (OpenAI-compatible API): src/llm.py
+from security import mcp_client  # connection settings only (TLS, token): docs/deep-dives/security.md
 
 
 async def run_agent(question: str) -> dict:
     """Answer one question. Returns {"answer": str, "tools_called": [tool names]}."""
     async with MCPAdapter(mcp_client()) as adapter:
         tools = await adapter.list_tools()
-        model = ChatOllama(model=os.environ["CHAT_MODEL"], base_url=os.environ["OLLAMA_BASE_URL"],
-                           client_kwargs={"verify": tls_verify(), "headers": ollama_headers()})
+        model = llm.chat_model()
 
         # The whole agent: model + tools + system prompt. The loop is built in.
         agent = create_agent(model, tools, system_prompt=SYSTEM_PROMPT)

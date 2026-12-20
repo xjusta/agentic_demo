@@ -1,6 +1,6 @@
 # Secure mode (the default): layered on top of compose.yaml. Turns on TLS between all services,
 # an API key on Qdrant, and bearer-token auth with per-tool scopes on the MCP server, with the
-# tokens issued by a local Keycloak. See docs/01-security.md.
+# tokens issued by a local Keycloak. See docs/deep-dives/security.md.
 #
 #   cp .env.example .env             # COMPOSE_FILE=compose.yaml:compose.secure.yaml
 #   make up && make ingest && make run Q="..."   # make up creates secrets/ on first run
@@ -124,11 +124,11 @@ services:
 
   mcp-server:
     environment:
-      OLLAMA_BASE_URL: https://ollama-proxy:8443
+      LLM_BASE_URL: https://ollama-proxy:8443/v1
       VECTOR_DB_URL: https://vector-db:6333
       TLS_CA_FILE: /run/secrets/ca_crt
       QDRANT_API_KEY_FILE: /run/secrets/qdrant_api_key
-      OLLAMA_API_KEY_FILE: /run/secrets/ollama_api_key   # for the embeddings (RAG)
+      LLM_API_KEY_FILE: /run/secrets/ollama_api_key      # for the embeddings (RAG)
       TLS_CERT_FILE: /run/secrets/mcp_tls_crt        # serve https
       TLS_KEY_FILE: /run/secrets/mcp_tls_key
       # Check tokens with Keycloak's public keys (JWKS), fetched over https.
@@ -145,9 +145,9 @@ services:
   agent:
     environment:
       MCP_SERVER_URL: https://mcp-server:8000/mcp
-      OLLAMA_BASE_URL: https://ollama-proxy:8443
+      LLM_BASE_URL: https://ollama-proxy:8443/v1
       TLS_CA_FILE: /run/secrets/ca_crt
-      OLLAMA_API_KEY_FILE: /run/secrets/ollama_api_key
+      LLM_API_KEY_FILE: /run/secrets/ollama_api_key
       # No token file: the agent asks Keycloak for a token (client-credentials grant).
       MCP_TOKEN_URL: https://keycloak:8443/realms/incident-triage/protocol/openid-connect/token
       MCP_CLIENT_ID: triage-agent

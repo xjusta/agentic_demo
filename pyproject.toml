@@ -3,17 +3,20 @@ name = "agentic-ai-local"
 version = "0.1.0"
 description = "Incident-triage agent teaching LangGraph, fully local (Ollama + Qdrant + MCP)"
 requires-python = ">=3.14"
-# Exact pins (versions checked on PyPI 2026-10-10). langchain-mcp-adapters is archived; MCP client support now lives in langchain[mcp] (needs fastmcp).
+# Exact pins (versions checked on PyPI 2026-10-10; openai, langchain-openai and ollama 2026-12-20). langchain-mcp-adapters is archived; MCP client support now lives in langchain[mcp] (needs fastmcp).
 dependencies = [
     "langgraph==1.2.14",
     "langchain[mcp]==1.4.4",
-    "langchain-ollama==1.1.0",
     "fastmcp==4.1.0",
     "qdrant-client==1.19.1",
+    "langchain-openai==1.8.11",  # the agents talk the OpenAI-compatible API (/v1): Ollama, vLLM, hosted
+    "openai==3.74.1",
+    "ollama==0.6.3",             # only for Ollama-specific jobs: the model pin check and make doctor
 ]
 
 [dependency-groups]
 dev = [
+    "pre-commit==4.7.0",  # runs the git hooks in .pre-commit-config.yaml (make hooks)
     "pytest",
 ]
 

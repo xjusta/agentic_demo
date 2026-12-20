@@ -7,17 +7,17 @@ This is the baseline. Everything an "agent" does is in `run_agent` below:
 If this works and the LangGraph agent (graph.py) does not, the problem is the framework
 wiring, not the model, the MCP server or the tools.
 
-The only libraries used are the Ollama client (talk to the model) and the MCP client (talk to
+The only libraries used are the OpenAI client (talk to the model, over the OpenAI-compatible
+API that Ollama, vLLM and most hosted models serve; see src/llm.py) and the MCP client (talk to
 the tool server). Both are plain I/O; neither makes decisions for us. `security` only supplies
-connection settings (TLS trust, the MCP token) from env vars; see docs/01-security.md.
+connection settings (TLS trust, the MCP token) from env vars; see docs/deep-dives/security.md.
 """
 
 import json
 import os
 
-from ollama import AsyncClient
-
-from security import mcp_client, ollama_headers, tls_verify
+import llm
+from security import mcp_client
 
 SYSTEM_PROMPT = (
     "You are an incident-triage assistant for a DevOps team. You have two tools and must follow "
@@ -38,13 +38,12 @@ MAX_ITERATIONS = 6  # guard: a confused model must not loop (and burn CPU) forev
 async def run_agent(question: str) -> dict:
     """Answer one question. Returns {"answer": str, "tools_called": [tool names]}."""
     model = os.environ["CHAT_MODEL"]
-    llm = AsyncClient(host=os.environ["OLLAMA_BASE_URL"], verify=tls_verify(),
-                      headers=ollama_headers())
+    client = llm.async_client()
     tools_called: list[str] = []
 
     async with mcp_client() as mcp:
         # Step 1: ask the tool server what it offers, and describe those tools to the model in
-        # the shape Ollama expects. The model never sees our Python code, only these schemas.
+        # the OpenAI tool format. The model never sees our Python code, only these schemas.
         tools = [
             {"type": "function",
              "function": {"name": t.name, "description": t.description, "parameters": t.input_schema}}
@@ -55,8 +54,10 @@ async def run_agent(question: str) -> dict:
 
         for _ in range(MAX_ITERATIONS):
             # Step 2: call the model with the whole conversation so far plus the tool list.
-            reply = (await llm.chat(model=model, messages=messages, tools=tools)).message
-            messages.append(reply)
+            response = await client.chat.completions.create(
+                model=model, messages=messages, tools=tools, temperature=llm.temperature())
+            reply = response.choices[0].message
+            messages.append(reply.model_dump(exclude_none=True))  # the model's turn, as a dict
 
             # Step 3: no tool call means the model is done and `content` is the final answer.
             if not reply.tool_calls:
@@ -65,14 +66,16 @@ async def run_agent(question: str) -> dict:
             # Step 4: the model asked for tools. Run each one via MCP and append the result as
             # a "tool" message, so the next model call can read it. Then go round again.
             for call in reply.tool_calls:
-                name, args = call.function.name, dict(call.function.arguments)
+                # The arguments arrive as a JSON string written by the model: parse, don't trust.
+                name, args = call.function.name, json.loads(call.function.arguments or "{}")
                 tools_called.append(name)
                 try:
                     result = await mcp.call_tool(name, args)
                     content = json.dumps(result.structured_content)
                 except Exception as exc:  # hand the error to the model so it can recover
                     content = f"Tool error: {exc}"
-                messages.append({"role": "tool", "tool_name": name, "content": content})
+                # tool_call_id ties this result to the request it answers.
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": content})
 
     return {"answer": "(stopped: reached the iteration limit without a final answer)",
             "tools_called": tools_called}

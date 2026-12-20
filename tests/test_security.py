@@ -94,7 +94,7 @@ def test_healthz_needs_no_token():
 
 def test_every_tool_is_marked_read_only():
     """Policy as a test: a tool that changes something must not be added silently. If this fails,
-    put the new tool behind the human-approval gate (graph.py --approve) and update docs/01."""
+    put the new tool behind the human-approval gate (graph.py --approve) and update docs/deep-dives/security.md."""
     async def run():
         async with asgi_client(SERVER, auth=token(ALL_SCOPES)) as client:
             return await client.list_tools()
@@ -174,3 +174,13 @@ def test_ollama_key_is_sent_only_when_configured(tmp_path, monkeypatch):
     key.write_text("k3y-for-the-proxy\n")
     monkeypatch.setenv("OLLAMA_API_KEY_FILE", str(key))
     assert security.ollama_headers() == {"Authorization": "Bearer k3y-for-the-proxy"}
+
+
+# --- Secret scanning (Makefile and .pre-commit-config.yaml) ----------------------------------
+def test_commit_hook_and_secret_scan_use_the_same_gitleaks():
+    root = Path(__file__).resolve().parent.parent
+    makefile = (root / "Makefile").read_text()
+    pinned = next(line.split("?=")[1].strip() for line in makefile.splitlines()
+                  if line.startswith("GITLEAKS ?="))
+    assert "@sha256:" in pinned                                  # pinned by digest, not a tag
+    assert pinned in (root / ".pre-commit-config.yaml").read_text()

@@ -1,6 +1,6 @@
 # Runs on every push and pull request: tests, config validation, secret scan, CVE scan.
 # Each step is a make target you can run locally first. Third-party actions are pinned by commit
-# SHA (tags can be moved; see docs/01, "Why not Trivy"), and the job gets read-only access.
+# SHA (tags can be moved; see docs/deep-dives/security.md, "Why not Trivy"), and the job gets read-only access.
 name: ci
 
 on:
