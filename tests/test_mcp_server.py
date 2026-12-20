@@ -2,7 +2,12 @@ import asyncio
 
 from fastmcp import Client
 
-from mcp_server.server import mcp
+from mcp_server.server import build_server
+
+# Auth off, built here rather than imported from the module: the module's server reads
+# MCP_JWKS_URI from the environment, so a shell with the secure-mode .env loaded would turn
+# auth on and hide every tool. tests/test_security.py covers the server with auth on.
+mcp = build_server(auth=None)
 
 
 def test_server_lists_both_tools():

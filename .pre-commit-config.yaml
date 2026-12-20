@@ -1,4 +1,5 @@
-# Git hooks, run by pre-commit (https://pre-commit.com) before every `git commit`.
+# Git hooks, run by pre-commit (https://pre-commit.com) before every `git commit`: a secret scan
+# (gitleaks) and the Python linter and formatter (ruff).
 # Turn them on once per clone: `make hooks` (runs `uv run pre-commit install`).
 # Run them on demand, on what is staged: `uv run pre-commit run`. The whole git history: `make secret-scan`.
 #
@@ -23,3 +24,17 @@ repos:
           git . --pre-commit --staged --redact --verbose --no-banner
         pass_filenames: false
         stages: [pre-commit]
+
+      # ruff, the version pinned in uv.lock (one pin for the hook, CI and your editor).
+      # `--fix` sorts imports and the like; anything it changed is left unstaged, so look, re-add
+      # and commit again. `make lint` runs the same checks on every file.
+      - id: ruff-check
+        name: ruff check (lint)
+        language: system
+        entry: uv run --frozen ruff check --fix --force-exclude
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        language: system
+        entry: uv run --frozen ruff format --force-exclude
+        types: [python]

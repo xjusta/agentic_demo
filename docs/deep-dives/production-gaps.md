@@ -135,7 +135,8 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
 ### 6. Quality engineering
 - Today there are 75 tests (14 for tools, RAG and the MCP server, 21 for security, 11 for Keycloak, 10 for the secret lifecycle, 14 for the Compose policy, 5 for the model client; 7 of the Keycloak ones need the service running). Add integration tests against the containers, contract tests for
   the tool signatures, and load tests.
-- Linting, type checking and dependency-update automation in CI.
+- Type checking and dependency-update automation in CI. Linting and formatting are built:
+  ruff (`make lint`), in the commit hook and in CI.
 - Config validation is built: `make check-config` (`docker compose config` for both modes and
   both GPU settings, hadolint on every Dockerfile) and `tests/test_compose.py` (hardening,
   127.0.0.1 ports, no internet, pinned images, checked on the merged config). Both run in CI.

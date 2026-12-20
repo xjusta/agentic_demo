@@ -8,6 +8,7 @@ its images.
 **Do:** run these in order (secure mode stays on):
 ```
 uv run pytest              # unit tests; with Keycloak up, its live tests run too
+make lint                  # Python style: lint and format check (ruff)
 make check-config          # Compose files for every mode, Dockerfile lint
 make secret-scan           # searches the whole git history for committed secrets
 make hooks                 # once per clone: turns on the git hooks (blocks commits that add a secret)
@@ -29,7 +30,8 @@ git restore --staged leak.txt && rm leak.txt
 
 **What happened:** `make hooks` ran `pre-commit install`. From now on every `git commit` in this
 clone first runs the checks listed in `.pre-commit-config.yaml`: here gitleaks, on what you
-staged. A false positive (a fake value in a test) gets a `gitleaks:allow` comment on that line,
+staged, and ruff, which tidies the Python you changed (if it changed something, look, `git add`
+and commit again). A false positive (a fake value in a test) gets a `gitleaks:allow` comment on that line,
 with a reason; `git commit -n` skips the hooks, only as a last resort. CI
 (`.github/workflows/ci.yml`) runs the same commands on every push, so a skipped hook is caught
 there.

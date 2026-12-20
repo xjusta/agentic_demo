@@ -19,7 +19,7 @@ export OLLAMA_RUNTIME := $(if $(filter true,$(GPU)),nvidia,runc)
 CHECK_GPU = $(if $(filter-out true false,$(GPU)),$(error GPU must be true or false, not '$(GPU)'))
 SET_GPU = { grep -q '^GPU=' .env && sed -i 's/^GPU=.*/GPU=$(GPU)/' .env || echo 'GPU=$(GPU)' >> .env; }
 
-.PHONY: start doctor up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean reset secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
+.PHONY: start doctor up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean reset lint secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
 
 # Security modes (docs/deep-dives/security.md, "Which mode when"): MODE=keycloak|plain, for `make start` / `make mode`
 MODE_FILE_keycloak := .env.example
@@ -198,6 +198,10 @@ hooks:         ## once per clone: turn on the git hooks in .pre-commit-config.ya
 	@if [ "$$(git config --get core.hooksPath)" = ".githooks" ]; then git config --unset core.hooksPath; fi
 	uv run pre-commit install
 	@echo "Hooks on: every git commit now runs .pre-commit-config.yaml (skip once: git commit -n)"
+
+lint:          ## lint and format check of all Python code (ruff, the version in uv.lock); fix with: uv run ruff check --fix . && uv run ruff format .
+	uv run --frozen ruff check .
+	uv run --frozen ruff format --check .
 
 check-config:  ## validate the compose config for every mode and GPU setting, and lint the Dockerfiles
 	@for files in compose.yaml compose.yaml:compose.secure.yaml; do for runtime in runc nvidia; do \

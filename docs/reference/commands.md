@@ -159,6 +159,7 @@ section 9). Results vary between runs, so run each agent more than once.
 
 ```
 uv run pytest              # unit tests; the 7 live Keycloak tests skip unless Keycloak is running
+make lint                  # ruff: lint and format check (fix: uv run ruff check --fix . && uv run ruff format .)
 make check-config          # compose config for every mode and GPU setting, Dockerfile lint
 make secret-scan           # gitleaks over the whole git history
 make hooks                 # once per clone: turns on the hooks in .pre-commit-config.yaml, so a
@@ -192,6 +193,7 @@ every push and pull request. Accepted scan findings, with reasons and a review d
 | `make secrets` | creates missing secrets, renews certificates expiring within 30 days | |
 | `make secrets-status` | shows when each certificate expires (exit 1 if one needs renewal) | |
 | `make secrets-rotate` | replaces every secret and certificate, recreates the running containers | |
+| `make lint` | lint and format check of the Python code (ruff) | |
 | `make check-config` | validates Compose files for every mode and GPU setting, lints Dockerfiles | |
 | `make secret-scan` | scans the git history for secrets | |
 | `make hooks` | once per clone: `pre-commit install`, which turns on the hooks in `.pre-commit-config.yaml` (a secret scan of every commit) | |
