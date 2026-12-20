@@ -32,6 +32,10 @@ It changes nothing. If it says `All good` and something still fails, find the sy
 | `ollama-proxy` turns `unhealthy` about 20 minutes after a start, in secure mode | a checkout from before `init: true` was added to the proxy: its https healthcheck left a zombie process every 5 s until the process limit was full. `git pull`, then `make up` |
 | Ollama restarts or is killed while answering | it hit its memory limit: raise `OLLAMA_MEM_LIMIT` in `.env`, then `make up` |
 | `search_runbooks` returns nothing | `make ingest` |
+| A commit is refused with `gitleaks ... Failed` | the hook found something that looks like a secret; it prints the file and line. A real secret: remove it, keep it in `secrets/` (git ignores it). A fake one in a test: add a `gitleaks:allow` comment on that line, with a reason, and stage it again |
+| A commit fails with `Cannot connect to the Docker daemon` | the commit hook runs gitleaks in Docker: start Docker. Only if you must commit now: `git commit -n` (CI still scans on push) |
+| `make hooks` says ``Cowardly refusing to install hooks with `core.hooksPath` set`` | another tool set `core.hooksPath`: `git config --unset core.hooksPath` (check `git config --show-origin core.hooksPath` first), then `make hooks` |
+| `git commit` says `` `pre-commit` not found `` | `.venv` is missing or was rebuilt elsewhere: `uv sync`, then `make hooks` |
 | Image build fails with `No interpreter found for Python 3.x.y` | `.python-version` and the base image disagree: see [commands: configuration](commands.md#configuration), "Python" |
 
 Not listed? Check the mode with `make mode`: most errors come from a `.env` for one mode and a

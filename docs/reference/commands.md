@@ -160,8 +160,10 @@ section 9). Results vary between runs, so run each agent more than once.
 uv run pytest              # unit tests; the 7 live Keycloak tests skip unless Keycloak is running
 make check-config          # compose config for every mode and GPU setting, Dockerfile lint
 make secret-scan           # gitleaks over the whole git history
-make hooks                 # once per clone: a pre-commit hook that blocks commits adding a secret
-                           # (false positive? add `# gitleaks:allow` and a reason on that line)
+make hooks                 # once per clone: turns on the hooks in .pre-commit-config.yaml, so a
+                           # commit that adds a secret is refused (false positive? add
+                           # `# gitleaks:allow` and a reason on that line)
+uv run pre-commit run      # run the hooks now, on what is staged
 make sbom && make scan     # SBOM per image to reports/, then a CVE scan (fails on Critical)
 ```
 
@@ -191,7 +193,7 @@ every push and pull request. Accepted scan findings, with reasons and a review d
 | `make secrets-rotate` | replaces every secret and certificate, recreates the running containers | |
 | `make check-config` | validates Compose files for every mode and GPU setting, lints Dockerfiles | |
 | `make secret-scan` | scans the git history for secrets | |
-| `make hooks` | installs the pre-commit secret scan | |
+| `make hooks` | once per clone: `pre-commit install`, which turns on the hooks in `.pre-commit-config.yaml` (a secret scan of every commit) | |
 | `make sbom` | writes an SBOM per image to `reports/` | |
 | `make scan` | CVE scan of the SBOMs | `SCAN_FAIL_ON` |
 | `make clean` | stops everything and deletes the volumes | |
@@ -287,6 +289,6 @@ containers are recreated to load them. If the stack was left down for months, ju
 | `docs/course/` | the course, numbered parts 00 to 14 |
 | `docs/deep-dives/` | design, security and production details behind the parts |
 | `docs/reference/` | this page, troubleshooting, glossary |
-| `.githooks/`, `.github/workflows/` | pre-commit secret scan, CI |
+| `.pre-commit-config.yaml`, `.github/workflows/` | git hooks (secret scan before each commit), CI |
 | `deploy/` | empty placeholder for future Kubernetes manifests |
 | `models.lock` | pinned model digests |

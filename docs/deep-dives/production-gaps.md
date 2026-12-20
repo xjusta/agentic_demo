@@ -70,12 +70,12 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
   `make secret-scan` and `make sbom`/`make scan` on every push. Branch protection that requires
   it before merging is up to whoever runs a fork.
 - **The checks are not enforced on merge or push.** The pre-commit hook fires only on `git
-  commit`, and only in a clone where `make hooks` was run (`core.hooksPath` lives in
-  `.git/config`, so a fresh clone has none). A fast-forward merge creates no commit, so it runs
-  no hook at all, and `git
-  commit -n` skips it. Fix, small: a `make verify` target (tests, `make check-config`,
-  `make secret-scan`) run by a `pre-push` hook that `make hooks` installs; then CI as a
-  required check with branch protection, which is the gate that does not depend on one machine.
+  commit`, and only in a clone where `make hooks` was run (`pre-commit install` writes
+  `.git/hooks/pre-commit`, which git never copies, so a fresh clone has none). A fast-forward
+  merge creates no commit, so it runs no hook at all, and `git commit -n` skips it. Fix, small:
+  a `make verify` target (tests, `make check-config`, `make secret-scan`) as a `pre-push` hook
+  in `.pre-commit-config.yaml`, installed by `make hooks`; then CI as a required check with
+  branch protection, which is the gate that does not depend on one machine.
 - **The NVIDIA Container Toolkit is a root-trusted package source** (an apt repository, plus a
   hook in container start-up). Tested at 1.20.1. Pin the version you install, check NVIDIA's
   security advisories for it at install and at every upgrade, and compare the repository key
@@ -129,7 +129,7 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
   between models and servers.
 
 ### 6. Quality engineering
-- Today there are 74 tests (14 for tools, RAG and the MCP server, 20 for security, 11 for Keycloak, 10 for the secret lifecycle, 14 for the Compose policy, 5 for the model client; 7 of the Keycloak ones need the service running). Add integration tests against the containers, contract tests for
+- Today there are 75 tests (14 for tools, RAG and the MCP server, 21 for security, 11 for Keycloak, 10 for the secret lifecycle, 14 for the Compose policy, 5 for the model client; 7 of the Keycloak ones need the service running). Add integration tests against the containers, contract tests for
   the tool signatures, and load tests.
 - Linting, type checking and dependency-update automation in CI.
 - Config validation is built: `make check-config` (`docker compose config` for both modes and

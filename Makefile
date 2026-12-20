@@ -47,7 +47,7 @@ SYFT  ?= anchore/syft@sha256:8b1c0cdeaa859b4553a1f499ef30f5173f5b4deb0f6e7ce5849
 GRYPE ?= anchore/grype@sha256:946f9705680946f07250059edc4fbdc11c8e948055fe30c99e6f3e239d5e7ab3
 # make scan fails on findings of this severity or worse (negligible|low|medium|high|critical)
 SCAN_FAIL_ON ?= critical
-# Secret scanning of the repository (`make secret-scan`, the pre-commit hook) and Dockerfile
+# Secret scanning of the repository (`make secret-scan`; .pre-commit-config.yaml pins the same) and Dockerfile
 # linting (`make check-config`). zricethezav/gitleaks:v8.30.1, hadolint/hadolint:v2.15.1
 GITLEAKS ?= zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 HADOLINT ?= hadolint/hadolint@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
@@ -170,9 +170,11 @@ secret-scan:   ## scan the whole git history for committed secrets (gitleaks, of
 	docker run --rm --network none --user $$(id -u):$$(id -g) -e HOME=/tmp \
 		-v $(CURDIR):/repo:ro $(GITLEAKS) git /repo --redact --no-banner
 
-hooks:         ## install the git pre-commit hook that blocks commits adding a secret
-	git config core.hooksPath .githooks
-	@echo "Pre-commit secret scan on: .githooks/pre-commit"
+hooks:         ## once per clone: turn on the git hooks in .pre-commit-config.yaml (blocks commits adding a secret)
+	@# An older version of this target set core.hooksPath, which pre-commit refuses to work with.
+	@if [ "$$(git config --get core.hooksPath)" = ".githooks" ]; then git config --unset core.hooksPath; fi
+	uv run pre-commit install
+	@echo "Hooks on: every git commit now runs .pre-commit-config.yaml (skip once: git commit -n)"
 
 check-config:  ## validate the compose config for every mode and GPU setting, and lint the Dockerfiles
 	@for files in compose.yaml compose.yaml:compose.secure.yaml; do for runtime in runc nvidia; do \

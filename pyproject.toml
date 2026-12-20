@@ -16,6 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pre-commit==4.7.0",  # runs the git hooks in .pre-commit-config.yaml (make hooks)
     "pytest",
 ]
 

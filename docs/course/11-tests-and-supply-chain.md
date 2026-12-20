@@ -10,21 +10,36 @@ its images.
 uv run pytest              # unit tests; with Keycloak up, its live tests run too
 make check-config          # Compose files for every mode, Dockerfile lint
 make secret-scan           # searches the whole git history for committed secrets
-make hooks                 # once per clone: blocks commits that add a secret
+make hooks                 # once per clone: turns on the git hooks (blocks commits that add a secret)
 make sbom                  # lists what is in each image (an SBOM) in reports/
 make scan                  # checks those lists for known vulnerabilities (CVEs)
 ```
 
-**You should see:** all pass. `make sbom` and `make scan` take a few minutes and need several GB
-of disk. What each one checks: [reference: tests and checks](../reference/commands.md#tests-checks-and-supply-chain-scan).
+**You should see:** all pass, and `make hooks` prints `pre-commit installed at
+.git/hooks/pre-commit`. `make sbom` and `make scan` take a few minutes and need several GB of
+disk. What each one checks: [reference: tests and checks](../reference/commands.md#tests-checks-and-supply-chain-scan).
 
-**What happened:** CI (`.github/workflows/ci.yml`) runs the same commands on every push.
+**Try it:** make a fake key and try to commit it:
+```
+uv run python -c "import secrets; print('github_token = ghp_' + secrets.token_hex(18))" > leak.txt
+git add leak.txt
+git commit -m "try the hook"     # refused: gitleaks prints the file, line and rule, secret hidden
+git restore --staged leak.txt && rm leak.txt
+```
+
+**What happened:** `make hooks` ran `pre-commit install`. From now on every `git commit` in this
+clone first runs the checks listed in `.pre-commit-config.yaml`: here gitleaks, on what you
+staged. A false positive (a fake value in a test) gets a `gitleaks:allow` comment on that line,
+with a reason; `git commit -n` skips the hooks, only as a last resort. CI
+(`.github/workflows/ci.yml`) runs the same commands on every push, so a skipped hook is caught
+there.
 Accepted findings, each with a reason, are in `.grype.yaml`. The AI models are checked the same
 way as the images: `models.lock` records the digest of each model, and `make pull-models` fails
 if the weights behind a tag change. [Deep dive: security](../deep-dives/security.md), section 5, explains it.
 
-> **At work:** Your platform's normal pipeline applies to an AI system too: the same SBOMs, scans and
-> secret checks. Two things are new: models are dependencies (pinned, scanned, licence checked),
+> **At work:** Most repos keep their git hooks in a `.pre-commit-config.yaml` at the root, like this
+> one: after cloning, run `pre-commit install` once (here `make hooks`). Your platform's normal
+> pipeline applies to an AI system too: the same SBOMs, scans and secret checks. Two things are new: models are dependencies (pinned, scanned, licence checked),
 > and prompts are code (reviewed, versioned, and gated by evals).
 
 ---

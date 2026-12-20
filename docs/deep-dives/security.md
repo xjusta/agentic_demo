@@ -49,7 +49,7 @@ was removed to keep two modes; it is in the git history before that date.
 | No internet at run time | `compose.yaml` (`networks`) | The stack's network has outbound NAT switched off: published ports and service-to-service traffic work, the internet does not. Only `ollama-pull`, a one-off container for `make pull-models`, has internet access. See section 6. |
 | Pinned model weights | `models.lock`, `scripts/check_models.py` | `make pull-models` checks each model's manifest digest (a sha256 over the sha256 of every weight file) against `models.lock`; a tag that now points to other weights fails. See section 5. |
 | Log redaction and retention | `src/security.py`, `compose.yaml` (`logging`) | Our Python processes mask JWTs, bearer values, `key=value` secrets, private keys and the exact contents of their secret files in every log record. Docker keeps at most 3 x 10 MB of logs per container. See section 7. |
-| Secret scanning | `make secret-scan`, `.githooks/pre-commit` | gitleaks scans the git history, and a pre-commit hook (`make hooks`) blocks a commit that adds a secret. |
+| Secret scanning | `make secret-scan`, `.pre-commit-config.yaml` | gitleaks scans the git history, and a pre-commit hook (`make hooks`, which runs `pre-commit install`) blocks a commit that adds a secret. |
 | Config validation and CI | `make check-config`, `.github/workflows/ci.yml` | `docker compose config` for both modes and both GPU settings, hadolint on every Dockerfile; CI runs the tests, these checks, the secret scan and the CVE scan. |
 | SBOM and CVE scan | `make sbom`, `make scan`, `.grype.yaml` | Syft writes a CycloneDX SBOM per image to `reports/`; Grype scans them and fails on `SCAN_FAIL_ON` (default `critical`) or worse. Accepted findings live in `.grype.yaml`. See section 5. |
 
@@ -182,8 +182,10 @@ after review, and for more than a demo mirror the weights ([production-gaps.md](
 
 **Secret scanning and linting** use pinned tools, like Syft and Grype: gitleaks v8.30.1 (`make
 secret-scan` over the whole history, and the pre-commit hook over staged changes) and hadolint
-v2.15.1 (`make check-config`). Both run with no network. A blocked commit prints the file, line
-and rule (`docker run ... --staged --redact -v`, or `make secret-scan`); a false positive, such
+v2.15.1 (`make check-config`). Both run with no network. The hook is a local one in
+`.pre-commit-config.yaml` that runs the same image, pinned by digest, as `make secret-scan` (a
+test checks the two match); the upstream gitleaks hook is pinned only by a git tag and builds
+from source. A blocked commit prints the file, line and rule, with the secret redacted; a false positive, such
 as the fake key in the log-redaction test, gets a `# gitleaks:allow` comment on that line with a
 reason, which does not hide a real secret on any other line (tested). CI pins its one third-party action
 (`actions/checkout`) by commit SHA, because a tag can be moved.
@@ -307,7 +309,7 @@ then log request bodies, which contain prompts and runbook text.
   corpus write-protected, keep tools read-only, and keep a human in front of anything that acts.
 - **Audit logging** of who called which tool ([production-gaps.md](production-gaps.md), section 3).
 - **The checks are not enforced on merge or push.** The pre-commit hook runs only on `git commit`
-  in a clone that ran `make hooks`; a fast-forward merge, `git commit -n` and a fresh clone run
+  in a clone that ran `make hooks` (`pre-commit install`); a fast-forward merge, `git commit -n` and a fresh clone run
   nothing ([production-gaps.md](production-gaps.md), section 1, has the fix: a `pre-push` hook plus CI as a required check).
 - **The NVIDIA Container Toolkit** (installed for `GPU=true`) is a root-trusted package source
   and a hook in container start-up. Tested at 1.20.1; check its advisories at install and
@@ -318,6 +320,11 @@ then log request bodies, which contain prompts and runbook text.
 
 ## 9. Evidence (2026-10-22)
 
+- 2026-12-20, the hook moved from `.githooks/` (`core.hooksPath`) to pre-commit 4.7.0
+  (`.pre-commit-config.yaml`): `make hooks` installed it; a staged fake GitHub token was
+  refused with the file, line and rule shown and the value redacted; the repo's own changes
+  passed. 75 tests pass, including the new check that the hook and `make secret-scan` pin the
+  same gitleaks.
 - 2026-12-20, after the move to the OpenAI-compatible API: 74 tests pass, including the new
   allowlist, model-client and `LLM_BASE_URL` tests. On the running stack, secure mode: `/v1/models`
   401 without the key; `/api/chat` and `/api/pull` 403 with it; chat and embeddings over `/v1`
