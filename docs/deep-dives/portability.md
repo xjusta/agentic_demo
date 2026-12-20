@@ -1,4 +1,6 @@
-# 03 - Portability: what moves where
+# Portability: what moves where
+
+> **Deep dive**, optional. Best read after [Part 13](../course/13-from-demo-to-real-work.md). [Back to the course](../course/README.md)
 
 The goal: the same code runs on one laptop, on a remote host, and on Kubernetes, with only
 configuration changing.
@@ -13,6 +15,10 @@ configuration changing.
 - Images are pinned by digest; Python deps are pinned in `uv.lock`.
 - Every container runs as non-root with a read-only root filesystem where practical (Ollama,
   Qdrant, Caddy, the MCP server, the agent, Keycloak).
+- **One exception: the model server's API.** The agents use Ollama's own API (`ollama` client,
+  `ChatOllama`). Moving to vLLM or a hosted, OpenAI-compatible API means changing the line that
+  creates the model client, not the agent logic: see
+  [course Part 13](../course/13-from-demo-to-real-work.md#step-133-what-changes).
 
 ## State (the only state in the repo)
 | Volume | Mount | Contents | Rebuild |

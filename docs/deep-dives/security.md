@@ -1,8 +1,10 @@
-# 01 - Security: what is in place now
+# Security: what is in place now
+
+> **Deep dive**, optional. Best read after [Part 9](../course/09-secure-mode.md). [Back to the course](../course/README.md)
 
 **Status: implemented and on by default.** Secure mode with Keycloak issuing the MCP tokens is
-the default; plain mode switches it all off. How to set up and switch modes: [reference.md, "Security
-modes"](reference.md#4-security-modes). Step-by-step message flow with diagrams: [02-current-flow.md](02-current-flow.md).
+the default; plain mode switches it all off. How to set up and switch modes: [reference, "Security
+modes"](../reference/commands.md#security-modes). Step-by-step message flow with diagrams: [request-flows.md](request-flows.md).
 What is not covered: the last section but one.
 
 ## 1. The two modes
@@ -21,7 +23,7 @@ environment variables are set (`compose.secure.yaml` and `.env.example` set them
   in production: the agent proves who it is to an identity provider and gets a short-lived
   token, the tool server checks it with the provider's public keys, and an admin can cut a
   client off. Costs about 550 MiB of RAM and some 10 seconds more on `make up`.
-- **Plain: learning the agents (docs/00), debugging something that is not security, or a small
+- **Plain: learning the agents ([agents.md](agents.md)), debugging something that is not security, or a small
   machine.** No TLS and no tokens in the way when you read traffic or logs, and no Java service
   next to the model (helps on laptops with 8 GB or less, or a WSL2 VM capped low). Never on a
   network others can reach.
@@ -42,7 +44,7 @@ was removed to keep two modes; it is in the git history before that date.
 | Secrets handling | `scripts/dev_secrets.py`, `secrets/` (gitignored) | All secrets are files, passed by path (`*_FILE` variables, Compose `secrets:`). See section 4. |
 | Input validation | `src/tools/` | Tool arguments come from the model, so they are untrusted: pipeline names are pattern-checked and echoed back at most 64 characters, queries are cut at 500 characters. |
 | Prompt injection | `src/rag/guard.py`, `src/agent/loop.py` | Ingest quarantines chunks with obvious injection phrases ("ignore all previous instructions", fake `<system>` tags). The system prompt says tool results are data, not instructions. |
-| Read-only tool policy | `tests/test_security.py` | Both tools are annotated read-only. A test fails if a tool without that annotation is added, so a tool that changes something cannot arrive without the human-approval step (`graph.py --approve`, docs/00). |
+| Read-only tool policy | `tests/test_security.py` | Both tools are annotated read-only. A test fails if a tool without that annotation is added, so a tool that changes something cannot arrive without the human-approval step (`graph.py --approve`, [agents.md](agents.md)). |
 | Container hardening | `compose.yaml` (`x-hardening`), `compose.secure.yaml`, `tests/test_compose.py` | Every container: non-root user, read-only root filesystem, **no Linux capabilities** (`cap_drop: [ALL]`), `no-new-privileges`, and memory, CPU and process limits (Ollama 8 GB by default, `OLLAMA_MEM_LIMIT`). A test fails if any service in either mode loses one of these. See section 6. |
 | No internet at run time | `compose.yaml` (`networks`) | The stack's network has outbound NAT switched off: published ports and service-to-service traffic work, the internet does not. Only `ollama-pull`, a one-off container for `make pull-models`, has internet access. See section 6. |
 | Pinned model weights | `models.lock`, `scripts/check_models.py` | `make pull-models` checks each model's manifest digest (a sha256 over the sha256 of every weight file) against `models.lock`; a tag that now points to other weights fails. See section 5. |
@@ -54,7 +56,7 @@ was removed to keep two modes; it is in the git history before that date.
 ## 3. Keycloak, the token issuer
 
 The agents ask Keycloak for a short-lived JWT at run time, and the MCP server checks it with keys
-fetched from Keycloak (docs/02, section 2.1). Fully local: Keycloak is one more container,
+fetched from Keycloak ([request-flows.md](request-flows.md), section 2.1). Fully local: Keycloak is one more container,
 defined in `compose.secure.yaml` next to the TLS settings it needs.
 
 | File | What it does |
@@ -160,7 +162,7 @@ its manifest digest cannot, and `ollama pull` checks every weight file against t
 `models.lock` holds the digests, and `make pull-models` fails (`CHANGED` or `NOT PINNED`) when
 the installed weights differ. After reviewing a new or updated model, `make pin-models` records
 it. Limit: the pull still fetches whatever the tag points to; the check catches it afterwards.
-Blocking the download itself needs a mirror you control (docs/04, section 1).
+Blocking the download itself needs a mirror you control ([production-gaps.md](production-gaps.md), section 1).
 
 **Threat note: what pulling a model from Ollama's registry exposes you to.** The two default
 models (`llama3.2:3b`, `nomic-embed-text`) come from Ollama's curated library, not from a user
@@ -176,7 +178,7 @@ programs: pulling one runs nothing. The risks are these:
 | **What the registry learns.** | Only the pull container talks to it; nothing at run time does. | A pull tells the registry and its CDN your IP address and which models you asked for. No prompts, documents or logs leave the machine. |
 
 Rules of thumb: stay with library models, look up a community model before pulling it, pin only
-after review, and for more than a demo mirror the weights (docs/04, section 1).
+after review, and for more than a demo mirror the weights ([production-gaps.md](production-gaps.md), section 1).
 
 **Secret scanning and linting** use pinned tools, like Syft and Grype: gitleaks v8.30.1 (`make
 secret-scan` over the whole history, and the pre-commit hook over staged changes) and hadolint
@@ -300,15 +302,15 @@ then log request bodies, which contain prompts and runbook text.
   no token exchange, no per-argument policies, no token introspection.
 - **Prompt injection is not solved.** The pattern check catches careless attacks only. Keep the
   corpus write-protected, keep tools read-only, and keep a human in front of anything that acts.
-- **Audit logging** of who called which tool (docs/04, section 3).
+- **Audit logging** of who called which tool ([production-gaps.md](production-gaps.md), section 3).
 - **The checks are not enforced on merge or push.** The pre-commit hook runs only on `git commit`
   in a clone that ran `make hooks`; a fast-forward merge, `git commit -n` and a fresh clone run
-  nothing (docs/04, section 1, has the fix: a `pre-push` hook plus CI as a required check).
+  nothing ([production-gaps.md](production-gaps.md), section 1, has the fix: a `pre-push` hook plus CI as a required check).
 - **The NVIDIA Container Toolkit** (installed for `GPU=true`) is a root-trusted package source
   and a hook in container start-up. Tested at 1.20.1; check its advisories at install and
-  every upgrade (docs/04, section 1).
+  every upgrade ([production-gaps.md](production-gaps.md), section 1).
 - **Weights are checked, not mirrored**, and egress is cut at the network, not filtered per
-  destination (docs/04, section 1). Poisoned weights cannot be detected here, and the first pin
+  destination ([production-gaps.md](production-gaps.md), section 1). Poisoned weights cannot be detected here, and the first pin
   trusts the first download: see the model threat note in section 5.
 
 ## 9. Evidence (2026-10-22)

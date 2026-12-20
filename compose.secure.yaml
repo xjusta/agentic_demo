@@ -1,6 +1,6 @@
 # Secure mode (the default): layered on top of compose.yaml. Turns on TLS between all services,
 # an API key on Qdrant, and bearer-token auth with per-tool scopes on the MCP server, with the
-# tokens issued by a local Keycloak. See docs/01-security.md.
+# tokens issued by a local Keycloak. See docs/deep-dives/security.md.
 #
 #   cp .env.example .env             # COMPOSE_FILE=compose.yaml:compose.secure.yaml
 #   make up && make ingest && make run Q="..."   # make up creates secrets/ on first run

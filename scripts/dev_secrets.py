@@ -10,7 +10,7 @@ What is made, and who would make it in production:
   qdrant_api_key               Qdrant's API key                   -> a vault / platform secret store
   ollama_api_key               the key ollama-proxy requires      -> a vault / platform secret store
   keycloak_*                   Keycloak's client secrets          -> registered in the IdP, kept in
-                               and the bootstrap admin password      a vault (docs/01, Keycloak)
+                               and the bootstrap admin password      a vault (docs/deep-dives/security.md, Keycloak)
 
 Every service reads these as files (the `*_FILE` convention), which is also how Docker secrets,
 Kubernetes secrets and vault agents deliver them. So swapping in a real store changes where the

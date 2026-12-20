@@ -1,4 +1,4 @@
-"""Keycloak, the default token issuer (docs/01-security.md, "Keycloak").
+"""Keycloak, the default token issuer (docs/deep-dives/security.md, "Keycloak").
 
 Part 1 needs no services: the agent's token handling (cache, refresh before expiry, one retry
 on 401) against a fake token endpoint.
@@ -93,7 +93,7 @@ def keycloak_is_up() -> bool:
         return False
 
 
-live = pytest.mark.skipif(not keycloak_is_up(), reason="Keycloak not running (plain mode, or stack down; docs/01)")
+live = pytest.mark.skipif(not keycloak_is_up(), reason="Keycloak not running (plain mode, or stack down; docs/deep-dives/security.md)")
 
 
 def secret(name: str) -> str:

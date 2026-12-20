@@ -1,10 +1,12 @@
-# 02 - Current flow: information and authorization
+# Current flow: information and authorization
+
+> **Deep dive**, optional. Best read after [Part 9](../course/09-secure-mode.md). [Back to the course](../course/README.md)
 
 **Status: describes what is built now.** This page is the single picture of how data and
 credentials move. **Update it in the same change as any change to services, ports, credentials
 or checks**. Section 2 has one full sequence
 diagram per mode; the other sections describe the default (secure with Keycloak).
-When to use which mode: docs/01, "Which mode when".
+When to use which mode: [security.md](security.md), "Which mode when".
 
 ## 1. Setup: who creates which secret (by `make up`; renewed and rotated later)
 
@@ -27,7 +29,7 @@ When to use which mode: docs/01, "Which mode when".
 ```
 
 The script also renews certificates that expire within 30 days and can rotate everything
-(`make secrets-status`, `make secrets-rotate`; docs/01, section 4).
+(`make secrets-status`, `make secrets-rotate`; [security.md](security.md), section 4).
 
 Keycloak makes its own token-signing key when it starts; it never leaves Keycloak (the MCP
 server fetches only the public half: arrows 6 and 7 in section 2.1).
@@ -115,7 +117,7 @@ agent does 3 and 4 again before its next call.
 Two consequences. The issuer is pinned (`KC_HOSTNAME`), so a token the agent fetched through
 `127.0.0.1:8443` on the host still matches what the MCP server expects. And disabling the agent's
 client in Keycloak stops 3, but a token already issued works until it expires: in 5 the server
-checks the token with its copy of the keys and does not ask Keycloak (docs/01).
+checks the token with its copy of the keys and does not ask Keycloak ([security.md](security.md)).
 
 ### 2.2 Plain (`.env.plain.example`)
 

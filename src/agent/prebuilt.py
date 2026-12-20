@@ -5,7 +5,7 @@
 
 Which API this is, and why: current LangChain docs use `langchain.agents.create_agent`. Many
 older tutorials use `langgraph.prebuilt.create_react_agent`; that still exists in the installed
-version but is the older entry point, so it is not used here. See docs/00-agents.md.
+version but is the older entry point, so it is not used here. See docs/deep-dives/agents.md.
 """
 
 import os
@@ -17,7 +17,7 @@ from langchain_ollama import ChatOllama
 from langgraph.errors import GraphRecursionError
 
 from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
-from security import mcp_client, ollama_headers, tls_verify  # connection settings only (TLS, token): docs/01
+from security import mcp_client, ollama_headers, tls_verify  # connection settings only (TLS, token): docs/deep-dives/security.md
 
 
 async def run_agent(question: str) -> dict:

@@ -1,8 +1,10 @@
-# 00 - The agents: loop, graph and prebuilt
+# The agents: loop, graph and prebuilt
+
+> **Deep dive**, optional. Best read after [Part 8](../course/08-langgraph.md). [Back to the course](../course/README.md)
 
 This repo builds one agent three times, from least to most abstraction. All three use the same
 tools, system prompt, iteration limit and evals, so any difference between them comes from how
-they are built, not from what they know. How to run each one: [reference.md, "Run the agents"](reference.md#5-run-the-agents).
+they are built, not from what they know. How to run each one: [reference, "Run the agents"](../reference/commands.md#run-the-agents).
 
 | File | Name means | What you learn from it |
 |---|---|---|
@@ -51,7 +53,7 @@ not used here, because it ties the tool server to the agent's machine.
 **Health and auth.** `GET /healthz` returns `ok`, for Compose and Kubernetes readiness checks;
 it needs no token. Everything else needs a JWT from Keycloak in secure mode (the default), and
 each tool needs its own scope. The single place for this is `auth_from_env()` in `server.py`.
-Details: [01-security.md](01-security.md).
+Details: [security.md](security.md).
 
 **Why the tool docstrings matter.** The model decides which tool to call from the tool's name
 and description only. Vague descriptions give wrong tool choices. This is the most common cause
@@ -123,7 +125,7 @@ Things to know:
 - Approval needs a keyboard, so it runs natively, not through `make run-container`. The evals
   do not use it.
 - Every tool is read-only today, and a test fails if a tool without the read-only annotation is
-  added (docs/01). A tool that changes something must go through this approval step.
+  added ([security.md](security.md)). A tool that changes something must go through this approval step.
 
 ## 5. `prebuilt.py`: the shortcut
 
@@ -186,4 +188,4 @@ in this order:
 The lesson: look at which tool was (not) called and why before reaching for a bigger model. The
 LangGraph versions share the prompt, so all three agents improve together. This is why the repo
 has evals: you cannot judge an agent by reading one answer. Caveat: eight questions and one small
-model is a smoke test, and a prompt tuned on these questions may overfit them (docs/04, section 8).
+model is a smoke test, and a prompt tuned on these questions may overfit them ([production-gaps.md](production-gaps.md), section 8).

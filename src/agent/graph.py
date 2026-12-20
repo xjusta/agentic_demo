@@ -27,7 +27,7 @@ from langgraph.prebuilt import ToolNode
 from langgraph.types import Command, interrupt
 
 from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
-from security import mcp_client, ollama_headers, tls_verify  # connection settings only (TLS, token): docs/01
+from security import mcp_client, ollama_headers, tls_verify  # connection settings only (TLS, token): docs/deep-dives/security.md
 
 
 def build_graph(tools: list, human_approval: bool = False):

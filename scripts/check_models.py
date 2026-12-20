@@ -9,7 +9,7 @@ cannot: it is the sha256 of the manifest, which lists the sha256 of every weight
 
 What this does not do: stop a changed tag from being downloaded. The pull fetches whatever the
 tag points to; this check then fails, before anything uses the new weights unnoticed. To block
-the download itself, pull from a mirror you control (docs/04, section 1).
+the download itself, pull from a mirror you control (docs/deep-dives/production-gaps.md, section 1).
 """
 
 import argparse
@@ -41,7 +41,7 @@ def read_lock() -> dict[str, str]:
 
 def write_lock(pins: dict[str, str]) -> None:
     header = ("# Pinned model manifests (sha256). Checked by `make pull-models`;\n"
-              "# change only on purpose, with `make pin-models` (docs/01, section 5).\n")
+              "# change only on purpose, with `make pin-models` (docs/deep-dives/security.md, section 5).\n")
     LOCK.write_text(header + "".join(f"{n} {d}\n" for n, d in sorted(pins.items())))
 
 

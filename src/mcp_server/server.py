@@ -5,7 +5,7 @@ live in another process, possibly on another machine. The agents in src/agent/ k
 about the Python functions in src/tools/; they only speak MCP to this server at MCP_SERVER_URL.
 
 Run with `make mcp` (native) or in a container. Config is environment variables only.
-Security (auth, per-tool scopes, TLS) is off unless configured; see docs/01-security.md.
+Security (auth, per-tool scopes, TLS) is off unless configured; see docs/deep-dives/security.md.
 """
 
 import logging

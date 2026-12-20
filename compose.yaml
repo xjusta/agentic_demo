@@ -4,7 +4,7 @@
 # Images are pinned by digest (tag kept as a readable comment). All published ports bind to
 # 127.0.0.1 only; service-to-service traffic uses the internal Compose network by service name.
 # This file alone is plain mode. The default adds compose.secure.yaml (TLS, API key, Keycloak
-# tokens), selected by COMPOSE_FILE in .env; see docs/01-security.md.
+# tokens), selected by COMPOSE_FILE in .env; see docs/deep-dives/security.md.
 
 name: agentic-ai-local
 
@@ -22,7 +22,7 @@ services:
     build: ./src/ollama              # base image pinned by digest inside the Dockerfile
     user: "1000:1000"                # non-root; /models is owned by this uid (see Dockerfile)
     # GPU switch: `runc` (default) is CPU. GPU=true in .env / `make ... GPU=true` sets this to
-    # `nvidia`, which needs the NVIDIA Container Toolkit on the host (docs/03, "GPU"). The image
+    # `nvidia`, which needs the NVIDIA Container Toolkit on the host (docs/deep-dives/portability.md, "GPU"). The image
     # already sets NVIDIA_VISIBLE_DEVICES=all, so the runtime is the only switch.
     runtime: ${OLLAMA_RUNTIME:-runc}
     read_only: true

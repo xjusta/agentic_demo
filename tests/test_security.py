@@ -94,7 +94,7 @@ def test_healthz_needs_no_token():
 
 def test_every_tool_is_marked_read_only():
     """Policy as a test: a tool that changes something must not be added silently. If this fails,
-    put the new tool behind the human-approval gate (graph.py --approve) and update docs/01."""
+    put the new tool behind the human-approval gate (graph.py --approve) and update docs/deep-dives/security.md."""
     async def run():
         async with asgi_client(SERVER, auth=token(ALL_SCOPES)) as client:
             return await client.list_tools()

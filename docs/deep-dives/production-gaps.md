@@ -1,9 +1,11 @@
-# 04 - Production next steps
+# Production next steps
+
+> **Deep dive**, optional. Best read after [Part 13](../course/13-from-demo-to-real-work.md). [Back to the course](../course/README.md)
 
 This repo is teaching material: one machine, small and readable. This page lists what a
 production-grade version would need, so the gap is explicit.
 
-**Status:** section 1 (security) is implemented, see docs/01; the rest is not built,
+**Status:** section 1 (security) is implemented, see [security.md](security.md); the rest is not built,
 except the small items noted below. Treat it as a list of exercises and follow-ups: cloud and
 Kubernetes deployment is deliberately out of scope for this repo.
 
@@ -28,25 +30,25 @@ Pinned dependencies (`uv.lock`), image digests and model digests (`models.lock`)
 through environment variables; no hardcoded hosts; hardened containers (non-root, read-only, no
 capabilities, `no-new-privileges`, resource limits) with no internet at run time; ports bound to
 `127.0.0.1`; health endpoints; one auth seam in the MCP server; telemetry and tracing off; log
-redaction and rotation; secret scanning and config validation (docs/01, sections 2 and 5 to 7).
+redaction and rotation; secret scanning and config validation ([security.md](security.md), sections 2 and 5 to 7).
 
 ## Gaps, by area
 
-### 1. Security and access (built, on by default, see docs/01)
+### 1. Security and access (built, on by default, see [security.md](security.md))
 Built and tested: MCP bearer-token auth (JWT) with per-tool scopes, TLS between all services,
 a Qdrant API key, secrets as files via `make secrets` (a stand-in for a real store), input
 validation on tool arguments, a prompt-injection tripwire at ingest, a read-only tool policy, and
 `make sbom` / `make scan`. Built 2026-10-22, closing gaps listed here before: container
 hardening with resource limits, no internet at run time (downloads in a one-off container),
 pinned model weights, log redaction and retention, secret scanning (history and pre-commit),
-config validation, and a CI workflow. Still open (details in docs/01):
+config validation, and a CI workflow. Still open (details in [security.md](security.md)):
 - A production identity provider. The local Keycloak is an IdP but runs as a dev instance: an
   embedded database on a tmpfs (nothing survives a restart, a disabled client comes back
   enabled), no high availability, random dev secrets, a throwaway CA, and a bootstrap admin
   password. Production: Postgres and an exported realm, or the company IdP (set `MCP_JWKS_URI`,
   `MCP_JWT_ISSUER`, `MCP_JWT_AUDIENCE`, `MCP_TOKEN_URL`; no code change). It also carries only
   the agent's identity, not the person who asked: user login and token exchange are not built.
-- **Model weights are checked, not mirrored** (threat note: docs/01, section 5). `models.lock` pins each model's digest and
+- **Model weights are checked, not mirrored** (threat note: [security.md](security.md), section 5). `models.lock` pins each model's digest and
   `make pull-models` fails if the weights changed, but the pull still downloads from the public
   registry by tag. Production: a mirror you control, so a changed tag never reaches you.
 - **Egress is all or nothing.** At run time no container has internet; `ollama-pull` has all of
@@ -56,12 +58,12 @@ config validation, and a CI workflow. Still open (details in docs/01):
   profile), and no image signature check before running.
 - A real secret store (vault or platform secrets) and PKI instead of files from `make secrets`.
   The script now renews certificates before they expire and can rotate everything
-  (`make secrets-status`, `make secrets-rotate`, docs/01 section 4), but one script on one machine
+  (`make secrets-status`, `make secrets-rotate`, [security.md](security.md) section 4), but one script on one machine
   still holds the CA key, and nothing revokes a certificate. Next step if wanted: Vault or OpenBao
   with a PKI engine behind an agent sidecar that writes the same files (no service code change).
 - **Ollama behind one shared key.** Built 2026-10-22: Ollama is on an internal network only its
   proxy joins, and the proxy requires a key (secure mode) and passes only the endpoints the repo
-  uses (docs/01, section 6). Still missing: per-client credentials (every client sends the same
+  uses ([security.md](security.md), section 6). Still missing: per-client credentials (every client sends the same
   key, which does not expire), and mutual TLS between the proxy and its clients.
 - Accepted scan findings in the Ollama and Caddy binaries (`.grype.yaml`, review by 2027-03-16).
 - **CI is not a required check.** `.github/workflows/ci.yml` runs the tests, `make check-config`,
@@ -81,7 +83,7 @@ config validation, and a CI workflow. Still open (details in docs/01):
 
 ### 2. Reliability and evaluation
 - **Answer quality is the weak point.** On `llama3.2:3b` the 8 evals scored 5 to 8 out of 8
-  depending on the run, and the prompt was tuned on those same questions (docs/00). Production
+  depending on the run, and the prompt was tuned on those same questions ([agents.md](agents.md)). Production
   needs a larger held-out eval set, several runs per question with a pass rate, and a CI gate
   that blocks a prompt, model or tool change that lowers it.
 - **Retries, timeouts and fallbacks** for model and tool calls. A model-server restart currently
@@ -96,7 +98,7 @@ config validation, and a CI workflow. Still open (details in docs/01):
 - Audit log of which tool was called, by whom, with which arguments.
 - **Log content and retention (built for this machine).** Our Python processes redact tokens,
   keys and secret-file contents in every log record, and Docker keeps 3 x 10 MB per container
-  (docs/01, section 7). Production: ship logs to a collector with access control, set retention
+  ([security.md](security.md), section 7). Production: ship logs to a collector with access control, set retention
   there by policy, and apply the same redaction rules to the other services' logs.
 
 ### 4. State and data
@@ -108,14 +110,14 @@ config validation, and a CI workflow. Still open (details in docs/01):
   backups of Qdrant.
 
 ### 5. Deployment and operations
-- Kubernetes manifests or Helm in `deploy/` (see docs/03), autoscaling, GPU nodes, and a PVC for
+- Kubernetes manifests or Helm in `deploy/` (see [portability.md](portability.md)), autoscaling, GPU nodes, and a PVC for
   models.
 - CI/CD: build, test, scan, sign, promote.
 - Qdrant high availability and backup instead of one container with one volume.
 - A decision on model hosting (self-hosted Ollama or vLLM, or a managed API) with its
   data-residency and licensing consequences.
 - **GPU switch (built and tested 2026-10-22):** `GPU=true|false` in `.env` or on the make command
-  line, same in both security modes (docs/03, "GPU"). Tested on one machine (RTX 5070 Ti,
+  line, same in both security modes ([portability.md](portability.md), "GPU"). Tested on one machine (RTX 5070 Ti,
   WSL2, toolkit 1.20.1): the hardened container runs on the GPU unchanged and the 8 evals take
   about 5 s instead of 47 s. Not yet done: a bigger model, other GPUs, a cloud GPU node.
 - **Moving to vLLM later is moderate work.** Infrastructure is easy (the proxy

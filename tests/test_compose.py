@@ -1,4 +1,4 @@
-"""Policy checks on the merged Compose config, for both modes (docs/01, section 2).
+"""Policy checks on the merged Compose config, for both modes (docs/deep-dives/security.md, section 2).
 
 `docker compose config` resolves the overlay and the anchors, so this checks what Docker will
 actually run. A change that drops a hardening setting, publishes a port beyond 127.0.0.1, or uses

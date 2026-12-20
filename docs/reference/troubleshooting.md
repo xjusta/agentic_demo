@@ -1,0 +1,36 @@
+# Troubleshooting
+
+**First run `make doctor`.** It checks the setup in course order (configuration, containers,
+models, runbooks, tool server) and stops at the first problem, with the command that fixes it.
+It changes nothing. If it says `All good` and something still fails, find the symptom here.
+
+## Installing (Part 0)
+
+| Symptom | Cause and fix |
+|---|---|
+| `permission denied ... /var/run/docker.sock` | your user isn't in the `docker` group yet: `sudo usermod -aG docker $USER`, then close and reopen the terminal ([Step 0.2](../course/00-prerequisites.md#step-02-docker-engine-and-compose)) |
+| `Cannot connect to the Docker daemon` | Docker isn't running: `sudo systemctl start docker`. On WSL, check that systemd is on ([Step 0.1](../course/00-prerequisites.md#step-01-windows-only-wsl2)) |
+| `uv: command not found` right after installing it | open a new terminal: the installer added `~/.local/bin` to `PATH` |
+| `free -g` shows less than 8 on WSL | give WSL more memory in `.wslconfig` ([Step 0.1](../course/00-prerequisites.md#step-01-windows-only-wsl2)) |
+| Permission errors on `secrets/`, or everything is very slow, on WSL | the repo is under `/mnt/c/...`: clone it again under `~/` ([Step 1.1](../course/01-setup.md#step-11-get-the-code)) |
+
+## Running
+
+| Symptom | Cause and fix |
+|---|---|
+| `KeyError: 'CHAT_MODEL'` on a direct `uv run` | `.env` is not loaded: `set -a; source .env; set +a` |
+| Connection error to `127.0.0.1:8443` (the token request) | Keycloak is not up: `make up` |
+| 401 from the MCP server | `.env` is plain mode but the stack is secure, so no token is sent: `make mode` to check |
+| Connection refused, or an https/http mismatch | the stack is down or runs in the other mode: `make mode`, then `make up` |
+| TLS or certificate errors after a long break | an expired certificate: `make secrets-status`, then `make up` |
+| `CERTIFICATE_VERIFY_FAILED: Missing Authority Key Identifier` | certificates from before the Python 3.14 move: `make up` re-issues them |
+| Model not found | `make pull-models` |
+| 401 from the Ollama proxy (port 11435) | no or wrong Ollama key: `.env` needs `OLLAMA_API_KEY_FILE=secrets/ollama_api_key` (copy it from `.env.example`), then `make secrets` and `make up` |
+| 403 from the Ollama proxy | the call is not on its allowlist (model management such as pull or delete is blocked on purpose; `make pull-models` uses its own container). A new endpoint: add it to both Caddyfiles in `src/ollama/` |
+| `NOT PINNED` or `CHANGED` after `make pull-models` | a new model, or the tag now points to other weights: review, then `make pin-models` |
+| Ollama restarts or is killed while answering | it hit its memory limit: raise `OLLAMA_MEM_LIMIT` in `.env`, then `make up` |
+| `search_runbooks` returns nothing | `make ingest` |
+| Image build fails with `No interpreter found for Python 3.x.y` | `.python-version` and the base image disagree: see [commands: configuration](commands.md#configuration), "Python" |
+
+Not listed? Check the mode with `make mode`: most errors come from a `.env` for one mode and a
+stack running in the other. Then see the [reference](commands.md).

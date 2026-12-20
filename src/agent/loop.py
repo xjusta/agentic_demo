@@ -9,7 +9,7 @@ wiring, not the model, the MCP server or the tools.
 
 The only libraries used are the Ollama client (talk to the model) and the MCP client (talk to
 the tool server). Both are plain I/O; neither makes decisions for us. `security` only supplies
-connection settings (TLS trust, the MCP token) from env vars; see docs/01-security.md.
+connection settings (TLS trust, the MCP token) from env vars; see docs/deep-dives/security.md.
 """
 
 import json

@@ -2,7 +2,7 @@
 
 Everything here is optional. With none of these variables set, the demo runs in plain mode:
 plain HTTP, no tokens (fine on 127.0.0.1). The secure mode (the default, compose.secure.yaml,
-docs/01) sets them:
+docs/deep-dives/security.md) sets them:
 
   TLS_CA_FILE          trust this CA when connecting over https (our local dev CA)
   QDRANT_API_KEY_FILE  API key for Qdrant

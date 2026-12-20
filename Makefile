@@ -3,15 +3,15 @@
 export
 
 COMPOSE ?= docker compose
-# Secure mode with Keycloak by default (docs/01). .env.plain.example drops all security
-# (docs/01, "Which mode when").
+# Secure mode with Keycloak by default (docs/deep-dives/security.md). .env.plain.example drops all security
+# (docs/deep-dives/security.md, "Which mode when").
 COMPOSE_FILE ?= compose.yaml:compose.secure.yaml
 # In secure mode, these targets first make sure secrets exist. Plain mode skips it.
 NEEDS_SECRETS := $(if $(findstring compose.secure.yaml,$(COMPOSE_FILE)),secrets)
 CHAT_MODEL ?= llama3.2:3b
 EMBED_MODEL ?= nomic-embed-text
 
-# GPU switch (docs/03, "GPU"): GPU=true runs Ollama with the NVIDIA container runtime. compose.yaml
+# GPU switch (docs/deep-dives/portability.md, "GPU"): GPU=true runs Ollama with the NVIDIA container runtime. compose.yaml
 # reads OLLAMA_RUNTIME (default runc = CPU). Set it in .env or on the command line; make start
 # and make mode write the effective value into .env, so it survives a mode switch.
 GPU ?= false
@@ -19,9 +19,9 @@ export OLLAMA_RUNTIME := $(if $(filter true,$(GPU)),nvidia,runc)
 CHECK_GPU = $(if $(filter-out true false,$(GPU)),$(error GPU must be true or false, not '$(GPU)'))
 SET_GPU = { grep -q '^GPU=' .env && sed -i 's/^GPU=.*/GPU=$(GPU)/' .env || echo 'GPU=$(GPU)' >> .env; }
 
-.PHONY: start up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
+.PHONY: start doctor up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
 
-# Security modes (docs/01, "Which mode when"): MODE=keycloak|plain, for `make start` / `make mode`
+# Security modes (docs/deep-dives/security.md, "Which mode when"): MODE=keycloak|plain, for `make start` / `make mode`
 MODE_FILE_keycloak := .env.example
 MODE_FILE_plain    := .env.plain.example
 CHECK_MODE = $(if $(MODE),$(if $(MODE_FILE_$(MODE)),,$(error Unknown MODE '$(MODE)'. Use keycloak or plain)))
@@ -41,7 +41,7 @@ START_FILE := $(if $(MODE),$(MODE_FILE_$(MODE)),$(if $(wildcard .env),.env,$(MOD
 
 # Supply-chain tools for `make sbom` / `make scan`, pinned by digest. Anchore's Syft and Grype
 # rather than Trivy: Trivy's releases and images were compromised in March 2026
-# (CVE-2026-33634); see docs/01-security.md.
+# (CVE-2026-33634); see docs/deep-dives/security.md.
 # anchore/syft:v1.52.0-nonroot and anchore/grype:v0.119.0-nonroot
 SYFT  ?= anchore/syft@sha256:8b1c0cdeaa859b4553a1f499ef30f5173f5b4deb0f6e7ce5849632c7ac4b9c1b
 GRYPE ?= anchore/grype@sha256:946f9705680946f07250059edc4fbdc11c8e948055fe30c99e6f3e239d5e7ab3
@@ -61,13 +61,16 @@ start:         ## everything, end to end: mode, services, models, data. make sta
 	@$(SET_GPU)
 	@echo "make up pull-models ingest  (fresh make for the new mode)"
 	@$(FRESH_MAKE) up pull-models ingest
-	@echo 'Ready. Try: make run Q="Why did build-api fail?"   (current mode: make mode)'
+	@echo 'Ready. Try: make run Q="Why did build-api fail?"   (lost? make doctor)'
+
+doctor:        ## where am I? check setup in course order, print the next fix (changes nothing)
+	@PYTHONPATH=src uv run python scripts/doctor.py
 
 gpu-check:     ## with GPU=true: fail early if Docker has no NVIDIA runtime
 	$(CHECK_GPU)
 	@if [ "$(GPU)" = true ]; then docker info --format '{{json .Runtimes}}' | grep -q nvidia || { \
 		echo "GPU=true, but Docker has no 'nvidia' runtime. Install the NVIDIA Container Toolkit and run"; \
-		echo "'sudo nvidia-ctk runtime configure --runtime=docker', then restart Docker (docs/03, \"GPU\"). Or GPU=false."; exit 1; }; fi
+		echo "'sudo nvidia-ctk runtime configure --runtime=docker', then restart Docker (docs/deep-dives/portability.md, \"GPU\"). Or GPU=false."; exit 1; }; fi
 
 up: gpu-check $(NEEDS_SECRETS) ## build and start the services; wait until healthy (removes services the mode no longer has)
 	@# secrets/.restart-needed means `make secrets` replaced a file that running services still hold
@@ -83,7 +86,7 @@ down:          ## stop containers (volumes are kept)
 mode:          ## switch security mode only: make mode MODE=keycloak|plain [GPU=true|false] (no MODE: show current)
 ifeq ($(MODE),)
 	@echo "Current: COMPOSE_FILE=$(COMPOSE_FILE)  GPU=$(GPU)"
-	@echo "Switch with: make mode MODE=keycloak|plain  (docs/01, \"Which mode when\")"
+	@echo "Switch with: make mode MODE=keycloak|plain  (docs/deep-dives/security.md, \"Which mode when\")"
 else
 	$(CHECK_MODE)
 	$(CHECK_GPU)
@@ -106,7 +109,7 @@ ingest:        ## chunk, embed and load data/corpus into the vector DB
 mcp:           ## run the MCP server natively (instead of the container) on 127.0.0.1:8000
 	PYTHONPATH=src uv run python -m mcp_server.server
 
-# The three agents (docs/00): AGENT=loop|graph|prebuilt, default loop. APPROVE=true (graph only)
+# The three agents (docs/deep-dives/agents.md): AGENT=loop|graph|prebuilt, default loop. APPROVE=true (graph only)
 # asks you before every tool call.
 AGENTS := loop graph prebuilt
 AGENT_NAME = $(or $(AGENT),loop)
