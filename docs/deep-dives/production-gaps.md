@@ -133,7 +133,7 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
   between models and servers.
 
 ### 6. Quality engineering
-- Today there are 75 tests (14 for tools, RAG and the MCP server, 21 for security, 11 for Keycloak, 10 for the secret lifecycle, 14 for the Compose policy, 5 for the model client; 7 of the Keycloak ones need the service running). Add integration tests against the containers, contract tests for
+- Today there are 78 tests (3 for the agent loop, 14 for tools, RAG and the MCP server, 21 for security, 11 for Keycloak, 10 for the secret lifecycle, 14 for the Compose policy, 5 for the model client; 7 of the Keycloak ones need the service running). Add integration tests against the containers, contract tests for
   the tool signatures, and load tests.
 - Type checking and dependency-update automation in CI. Linting and formatting are built:
   ruff (`make lint`), in the commit hook and in CI.

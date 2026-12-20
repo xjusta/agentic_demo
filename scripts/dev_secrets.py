@@ -184,7 +184,7 @@ def signed_by(name: str, ca_cert: x509.Certificate) -> bool:
         return True
     # Another CA: InvalidSignature (same name, other key) or ValueError (other issuer name).
     # A corrupted file: ValueError. A key type the check doesn't support: TypeError.
-    except InvalidSignature, ValueError, TypeError:
+    except (InvalidSignature, ValueError, TypeError):
         return False
 
 

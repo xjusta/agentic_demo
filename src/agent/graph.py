@@ -26,9 +26,7 @@ from langgraph.types import Command, interrupt
 
 import llm  # how to reach the model (OpenAI-compatible API): src/llm.py
 from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
-from security import (
-    mcp_client,
-)  # connection settings only (TLS, token): docs/deep-dives/security.md
+from security import mcp_client  # TLS and token settings: docs/deep-dives/security.md
 
 
 def build_graph(tools: list, human_approval: bool = False):
@@ -41,8 +39,8 @@ def build_graph(tools: list, human_approval: bool = False):
     # the tools into the OpenAI tool format (loop.py: the `tools = [...]` list).
     llm_with_tools = llm.chat_model().bind_tools(tools)
 
-    # NODE 1: call the model. Replaces: `reply = (await llm.chat(...)).message` and
-    # `messages.append(reply)`. We return only the new message; MessagesState appends it.
+    # NODE 1: call the model. Replaces: `client.chat.completions.create(...)` and
+    # `messages.append(...)` in loop.py. We return only the new message; MessagesState appends it.
     async def call_model(state: MessagesState) -> dict:
         reply = await llm_with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
         return {"messages": [reply]}

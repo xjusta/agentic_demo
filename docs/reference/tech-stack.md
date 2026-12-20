@@ -62,7 +62,7 @@ Also in this folder: [commands](commands.md), [troubleshooting](troubleshooting.
 
 | Software | What it is | What it does here | Where | At work |
 |---|---|---|---|---|
-| **pytest** 9.1.1 | the usual Python test runner | 75 unit tests: tools, RAG, MCP, security, Keycloak, secrets, Compose policy, model client | `tests/`; [Part 11](../course/11-tests-and-supply-chain.md) | the same |
+| **pytest** 9.1.1 | the usual Python test runner | 78 unit tests: the agent loop, tools, RAG, MCP, security, Keycloak, secrets, Compose policy, model client | `tests/`; [Part 11](../course/11-tests-and-supply-chain.md) | the same |
 | **pre-commit** 4.7.0 | a tool that runs checks before each `git commit`, listed in `.pre-commit-config.yaml` | runs gitleaks and ruff on what you are about to commit | `.pre-commit-config.yaml`, `make hooks`; [Part 11](../course/11-tests-and-supply-chain.md) | the same file in most repos, often with linters and formatters too |
 | **ruff** 0.17.8 | a fast Python linter and formatter | checks and formats every Python file (100 columns); in the commit hook, `make lint` and CI | `pyproject.toml` (`[tool.ruff]`), `make lint`; [Part 11](../course/11-tests-and-supply-chain.md) | the same, or flake8, isort and black, which it replaces |
 | **gitleaks** 8.30.1 | a secret scanner: finds keys, tokens and passwords in git | blocks a commit that adds a secret; `make secret-scan` checks the whole history | `make secret-scan`, `.pre-commit-config.yaml`; [Part 11](../course/11-tests-and-supply-chain.md) | GitHub secret scanning, TruffleHog |

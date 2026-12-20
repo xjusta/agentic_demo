@@ -22,7 +22,7 @@ from tools import get_pipeline_status, search_runbooks
 
 log = logging.getLogger("mcp_server")
 
-# Every tool here only reads. MCP clients see this hint; tests/test_mcp_server.py fails if a tool
+# Every tool here only reads. MCP clients see this hint; tests/test_security.py fails if a tool
 # without it is added, because a tool that changes something must go through the approval gate.
 READ_ONLY = {"readOnlyHint": True}
 

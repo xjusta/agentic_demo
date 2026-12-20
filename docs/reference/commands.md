@@ -177,6 +177,7 @@ every push and pull request. Accepted scan findings, with reasons and a review d
 
 | Target | What it does | Switches |
 |---|---|---|
+| `make` or `make help` | lists the targets; a bare `make` never starts anything | |
 | `make start` | everything: mode, services, models, data | `MODE`, `GPU` |
 | `make doctor` | checks the setup in course order and prints the next fix; changes nothing | |
 | `make mode` | shows the mode; with `MODE=`, switches to it | `MODE`, `GPU` |

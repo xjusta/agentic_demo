@@ -75,13 +75,15 @@ async def run_agent(question: str) -> dict:
             # Step 4: the model asked for tools. Run each one via MCP and append the result as
             # a "tool" message, so the next model call can read it. Then go round again.
             for call in reply.tool_calls:
-                # The arguments arrive as a JSON string written by the model: parse, don't trust.
-                name, args = call.function.name, json.loads(call.function.arguments or "{}")
+                name = call.function.name
                 tools_called.append(name)
                 try:
+                    # The arguments arrive as a JSON string written by the model: parse, don't
+                    # trust. Invalid JSON is an error the model can fix, like a failing tool.
+                    args = json.loads(call.function.arguments or "{}")
                     result = await mcp.call_tool(name, args)
                     content = json.dumps(result.structured_content)
-                except Exception as exc:  # noqa: BLE001 - any tool error goes to the model, so it can recover
+                except Exception as exc:  # noqa: BLE001 - the model reads the error and can recover
                     content = f"Tool error: {exc}"
                 # tool_call_id ties this result to the request it answers.
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": content})

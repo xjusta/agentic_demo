@@ -22,7 +22,7 @@ def search_runbooks(
     """Find the runbook passages most relevant to a question or error message.
 
     `retriever` is the function that does the actual vector search. Production code leaves it
-    as None and gets the real one from src/rag (built in step 3); unit tests pass a stub, so
+    as None and gets the real one from src/rag (course Part 4); unit tests pass a stub, so
     this tool can be tested without Ollama or Qdrant running.
     """
     query = query.strip()[:MAX_QUERY_CHARS]

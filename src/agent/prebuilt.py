@@ -15,9 +15,7 @@ from langgraph.errors import GraphRecursionError
 
 import llm  # how to reach the model (OpenAI-compatible API): src/llm.py
 from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
-from security import (
-    mcp_client,
-)  # connection settings only (TLS, token): docs/deep-dives/security.md
+from security import mcp_client  # TLS and token settings: docs/deep-dives/security.md
 
 
 async def run_agent(question: str) -> dict:

@@ -65,7 +65,7 @@ def main() -> None:
                 continue
             records.append((path.name, title, chunk))
     if not records:
-        raise SystemExit(f"No markdown files found in {corpus}")
+        raise SystemExit(f"Nothing to ingest: no markdown files in {corpus}, or all quarantined")
 
     vectors = embed([chunk for _, _, chunk in records], DOC_PREFIX)
 

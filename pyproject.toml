@@ -31,4 +31,4 @@ testpaths = ["tests"]
 [tool.ruff]
 # Lint and format: `uv run ruff check` and `uv run ruff format` (both run in the commit hook and CI).
 line-length = 100  # the comments and docs here are wrapped at about 100 columns
-target-version = "py314"
+target-version = "py313"  # 3.14 runs the code; 3.13 style keeps `except (A, B):` in parentheses, as most readers expect

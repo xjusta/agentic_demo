@@ -79,12 +79,10 @@ class ClientCredentialsAuth(httpx2.Auth):
         client_secret: str,
         verify: ssl.SSLContext | bool = True,
     ) -> None:
-        self.token_url, self.client_id, self._secret, self.verify = (
-            token_url,
-            client_id,
-            client_secret,
-            verify,
-        )
+        self.token_url = token_url
+        self.client_id = client_id
+        self._secret = client_secret
+        self.verify = verify
         self._token: str | None = None
         self._refresh_at = 0.0  # time.monotonic() after which we fetch a new token
         self._lock = asyncio.Lock()  # concurrent requests share one fetch, not one each
