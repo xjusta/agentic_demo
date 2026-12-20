@@ -146,6 +146,8 @@ API at temperature 0.8 (secure mode, CPU, 2026-12-20):
 | graph | 7/8, 5/8, 8/8, 7/8, 7/8 |
 | prebuilt | 8/8, 7/8 |
 
+Plain mode, same day: loop 7/8, 7/8; graph 5/8, 7/8; prebuilt 7/8, 7/8.
+
 Before the move to that API (Ollama's own API): loop 7/8, 5/8; graph 7/8, 8/8, 8/8; prebuilt
 8/8, 7/8. The same range.
 

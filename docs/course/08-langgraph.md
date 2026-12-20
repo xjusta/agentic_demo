@@ -38,7 +38,15 @@ When it asks `Approve? [y/N]`, type `y`. Run it again and type `n` each time it 
 
 **You should see:**
 - **With `y`:** the normal answer.
-- **With `n`:** the model may ask again, then answers that it doesn't have the information.
+- **With `n`:** the model may ask for another tool. Then it either says it doesn't have the
+  information or, quite often with a 3B model, invents an answer anyway, sometimes "according
+  to the runbooks" it never received. The `tools:` line lists every tool the model *asked*
+  for, approved or not.
+
+Look at what `approve` sends back on a refusal: "Rejected by the user. Do not retry; answer
+without this tool." The model was told, and still made something up. Approval stops a tool
+from *running*; it does nothing to make the answer true. For that you need the tools, and the
+evals of [Part 7](07-evals.md).
 
 **What happened:** `APPROVE=true` adds one node, `approve`, between `model` and `tools`.
 It calls `interrupt()`, which pauses the graph and saves its state. Your answer resumes it. That
@@ -87,7 +95,7 @@ measure comes from how they're built, or from chance.
 **You should see:**
 - **Step 1:** all three call `['get_pipeline_status', 'search_runbooks']`, with differently
   worded answers.
-- **Step 2:** scores between about 6/8 and 8/8 for every agent, changing between runs.
+- **Step 2:** scores between about 5/8 and 8/8 for every agent, changing between runs.
 - **Step 3:** the same kind of answer. The first run builds the agent's image, which takes a
   minute.
 

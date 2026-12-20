@@ -71,6 +71,7 @@ print("expires in", reply["expires_in"], "s | scope:", claims["scope"], "| audie
 ```
 
 **You should see:** `expires in 300 s | scope: pipelines:read runbooks:read | audience: incident-triage-mcp`
+(the two scopes may come in either order).
 
 **What happened:** the agent proved who it is (client ID and secret) and got a **JWT**: a signed
 token that expires in 5 minutes. The tool server checks the signature with Keycloak's public

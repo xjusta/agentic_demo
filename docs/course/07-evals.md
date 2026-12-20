@@ -28,9 +28,10 @@ Run it twice: the score can change.
 2. Run `make eval AGENT=loop` twice.
 3. Put the original back: `git restore src/agent/loop.py`
 
-**You should see:** a lower score, often 4 to 6 out of 8. The failures mostly show a tool that
-wasn't called, such as "why did X fail" answered from the runbooks without checking the
-pipeline's status.
+**You should see:** a lower score, often 4 to 6 out of 8. The failures show a tool that wasn't
+called: the model picks one tool where the question needs the other, or both. For example,
+"how do I fix a Terraform state lock" answered from the pipeline status, without searching the
+runbooks.
 
 **What happened:** the rules in the system prompt tell the small model which tool fits which
 wording. [Deep dive: agents](../deep-dives/agents.md), section 8, tells the story: a bigger model didn't fix it, and

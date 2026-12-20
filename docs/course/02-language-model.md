@@ -60,8 +60,9 @@ curl -s http://127.0.0.1:11435/v1/chat/completions -d '{
 }'
 ```
 
-**You should see:** either "I don't have access to your systems" or, worse, a confident
-invented answer.
+**You should see:** "I don't have access to your systems", generic troubleshooting advice
+that could fit any pipeline, or, worst, a confident invented answer. None of them knows *your*
+build-api.
 
 **What happened:** the model only knows the text it was trained on. It has never seen your CI
 system, and it cannot run anything or look anything up. Making up a plausible answer is called

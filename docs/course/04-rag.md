@@ -73,7 +73,12 @@ it.
 2. Load it: `make ingest`. The log says one more file and more chunks than before.
 3. Ask the agent: `make run Q="Builds fail with No space left on device. What should I do?"`
 
-**You should see:** an answer that uses your fix, and often names `disk-full.md`.
+**You should see:** `tools: ['search_runbooks']` and an answer built on your new runbook: it
+names "Build agent disk full" or `disk-full.md`. Run it a few times. Sometimes the answer
+quotes your fix (`docker system prune -af`), and often a 3B model only paraphrases it ("free up
+disk space"). Now and then it even prints a tool request as plain text instead of calling the
+tool. The search worked every time; what the small model does with the result varies. That gap
+is what [Part 7](07-evals.md) measures.
 
 **What happened:** you taught the agent something new without touching the model. That is the
 main appeal of RAG: change the documents, and the answers change.
