@@ -29,13 +29,18 @@ def snapshot(ds) -> dict[str, bytes]:
 def test_first_run_creates_everything_with_the_right_permissions(ds):
     ds.make_all()
     names = set(snapshot(ds))
-    assert {"ca.crt", "ca.key", "qdrant_api_key", "keycloak_client_secret",
-            "keycloak_admin_password"} <= names
+    assert {
+        "ca.crt",
+        "ca.key",
+        "qdrant_api_key",
+        "keycloak_client_secret",
+        "keycloak_admin_password",
+    } <= names
     assert {f"{s}.{e}" for s in ds.SERVICES for e in ("crt", "key")} <= names
-    assert not (ds.OUT / ds.RESTART_MARKER).exists()   # nothing was running with old files
+    assert not (ds.OUT / ds.RESTART_MARKER).exists()  # nothing was running with old files
     mode = lambda n: stat.S_IMODE((ds.OUT / n).stat().st_mode)  # noqa: E731
-    assert mode("ca.key") == 0o600       # no container reads it: owner only
-    assert mode("mcp-server.key") == 0o644   # containers on other uids read this one
+    assert mode("ca.key") == 0o600  # no container reads it: owner only
+    assert mode("mcp-server.key") == 0o644  # containers on other uids read this one
     assert stat.S_IMODE(ds.OUT.stat().st_mode) == 0o700
 
 
@@ -55,18 +60,18 @@ def test_a_loose_ca_key_is_tightened_on_the_next_run(ds):
 
 
 def test_certificate_close_to_expiry_is_renewed_with_the_same_ca(ds, monkeypatch):
-    monkeypatch.setattr(ds, "CERT_DAYS", 10)         # issued with 10 days left: inside the 30-day window
+    monkeypatch.setattr(ds, "CERT_DAYS", 10)  # issued with 10 days left: inside the 30-day window
     ds.make_all()
     before = snapshot(ds)
     monkeypatch.setattr(ds, "CERT_DAYS", 90)
     ds.make_all()
     after = snapshot(ds)
-    assert after["ca.crt"] == before["ca.crt"]       # the CA is untouched
+    assert after["ca.crt"] == before["ca.crt"]  # the CA is untouched
     assert after["mcp-server.crt"] != before["mcp-server.crt"]
-    assert after["qdrant_api_key"] == before["qdrant_api_key"]   # random secrets are kept
+    assert after["qdrant_api_key"] == before["qdrant_api_key"]  # random secrets are kept
     assert ds.days_left("mcp-server.crt") > 80
     assert ds.signed_by("mcp-server.crt", ds.load_cert("ca.crt"))
-    assert (ds.OUT / ds.RESTART_MARKER).exists()     # running services still hold the old cert
+    assert (ds.OUT / ds.RESTART_MARKER).exists()  # running services still hold the old cert
 
 
 def test_ca_close_to_expiry_is_replaced_and_every_certificate_reissued(ds, monkeypatch):
@@ -86,7 +91,7 @@ def test_certificates_from_a_lost_ca_are_reissued(ds):
     ds.make_all()
     (ds.OUT / "ca.crt").unlink()
     (ds.OUT / "ca.key").unlink()
-    ds.make_all()   # new CA, so the old service certs no longer verify
+    ds.make_all()  # new CA, so the old service certs no longer verify
     for service in ds.SERVICES:
         assert ds.signed_by(f"{service}.crt", ds.load_cert("ca.crt"))
 
@@ -104,7 +109,7 @@ def test_rotate_replaces_every_generated_file(ds):
 def test_status_flags_a_certificate_that_needs_renewal(ds, monkeypatch, capsys):
     ds.make_all()
     assert ds.status() == 0
-    monkeypatch.setattr(ds, "RENEW_BEFORE", ds.dt.timedelta(days=400))   # everything is "due"
+    monkeypatch.setattr(ds, "RENEW_BEFORE", ds.dt.timedelta(days=400))  # everything is "due"
     assert ds.status() == 1
     assert "RENEW" in capsys.readouterr().out
 
@@ -113,6 +118,7 @@ def test_certificates_pass_strict_tls_verification(ds):
     """Python 3.13+ verifies with VERIFY_X509_STRICT, which needs the key identifiers."""
     import ssl
     from cryptography import x509
+
     ds.make_all()
     ctx = ssl.create_default_context(cafile=ds.OUT / "ca.crt")
     assert ctx.verify_flags & ssl.VERIFY_X509_STRICT
@@ -127,6 +133,7 @@ def test_certificates_pass_strict_tls_verification(ds):
 def test_certificates_without_key_identifiers_are_reissued(ds):
     """Secrets made by an older version of the script (no key identifiers) get replaced."""
     from cryptography import x509
+
     real_add = x509.CertificateBuilder.add_extension
 
     def without_key_ids(self, ext, critical):

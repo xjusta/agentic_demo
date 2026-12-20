@@ -31,7 +31,9 @@ def chunk_markdown(text: str) -> list[tuple[str, str]]:
     def flush() -> None:
         content = "\n".join(body).strip()
         if content:
-            chunks.append((title, f"{title} / {heading}\n{content}" if heading else f"{title}\n{content}"))
+            chunks.append(
+                (title, f"{title} / {heading}\n{content}" if heading else f"{title}\n{content}")
+            )
 
     for line in lines:
         if line.startswith("# "):
@@ -55,8 +57,11 @@ def main() -> None:
             # Runbook text ends up in the model's context, so a planted "ignore your instructions"
             # is a prompt injection. Quarantine (skip and log) such chunks instead of indexing them.
             if marker := injection_marker(chunk):
-                log.warning("Quarantined a chunk of %s: looks like a prompt injection (%r)",
-                            path.name, marker)
+                log.warning(
+                    "Quarantined a chunk of %s: looks like a prompt injection (%r)",
+                    path.name,
+                    marker,
+                )
                 continue
             records.append((path.name, title, chunk))
     if not records:
@@ -81,7 +86,12 @@ def main() -> None:
             for i, ((source, title, chunk), vector) in enumerate(zip(records, vectors))
         ],
     )
-    log.info("Ingested %d chunks from %d files into '%s'", len(records), len({r[0] for r in records}), COLLECTION)
+    log.info(
+        "Ingested %d chunks from %d files into '%s'",
+        len(records),
+        len({r[0] for r in records}),
+        COLLECTION,
+    )
 
 
 if __name__ == "__main__":

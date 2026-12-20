@@ -17,16 +17,36 @@ class PipelineStatus(TypedDict):
 
 # A fixed table keeps the demo (and the evals) deterministic.
 _PIPELINES: dict[str, PipelineStatus] = {
-    "build-api": {"pipeline": "build-api", "status": "failed",
-                  "last_run": "2026-10-10T08:42:00Z", "failed_stage": "unit-tests"},
-    "deploy-web": {"pipeline": "deploy-web", "status": "failed",
-                   "last_run": "2026-10-10T09:15:00Z", "failed_stage": "deploy"},
-    "nightly-tests": {"pipeline": "nightly-tests", "status": "passed",
-                      "last_run": "2026-10-10T02:00:00Z", "failed_stage": None},
-    "payments-release": {"pipeline": "payments-release", "status": "running",
-                         "last_run": "2026-10-10T10:05:00Z", "failed_stage": None},
-    "infra-terraform": {"pipeline": "infra-terraform", "status": "failed",
-                        "last_run": "2026-10-09T22:30:00Z", "failed_stage": "terraform-plan"},
+    "build-api": {
+        "pipeline": "build-api",
+        "status": "failed",
+        "last_run": "2026-10-10T08:42:00Z",
+        "failed_stage": "unit-tests",
+    },
+    "deploy-web": {
+        "pipeline": "deploy-web",
+        "status": "failed",
+        "last_run": "2026-10-10T09:15:00Z",
+        "failed_stage": "deploy",
+    },
+    "nightly-tests": {
+        "pipeline": "nightly-tests",
+        "status": "passed",
+        "last_run": "2026-10-10T02:00:00Z",
+        "failed_stage": None,
+    },
+    "payments-release": {
+        "pipeline": "payments-release",
+        "status": "running",
+        "last_run": "2026-10-10T10:05:00Z",
+        "failed_stage": None,
+    },
+    "infra-terraform": {
+        "pipeline": "infra-terraform",
+        "status": "failed",
+        "last_run": "2026-10-09T22:30:00Z",
+        "failed_stage": "terraform-plan",
+    },
 }
 
 

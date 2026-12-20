@@ -22,10 +22,12 @@ ISSUER, AUDIENCE = "test-issuer", "incident-triage-mcp"
 
 def keypair():
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    private = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                serialization.NoEncryption())
-    public = key.public_key().public_bytes(serialization.Encoding.PEM,
-                                           serialization.PublicFormat.SubjectPublicKeyInfo)
+    private = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    public = key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
     return private, public.decode()
 
 
@@ -35,8 +37,14 @@ SERVER = build_server(JWTVerifier(public_key=PUBLIC, issuer=ISSUER, audience=AUD
 
 def token(scopes, private=PRIVATE, issuer=ISSUER, audience=AUDIENCE, expires_in=300):
     now = int(time.time())
-    claims = {"iss": issuer, "aud": audience, "sub": "test", "iat": now,
-              "exp": now + expires_in, "scope": " ".join(scopes)}
+    claims = {
+        "iss": issuer,
+        "aud": audience,
+        "sub": "test",
+        "iat": now,
+        "exp": now + expires_in,
+        "scope": " ".join(scopes),
+    }
     return jwt.encode(claims, private, algorithm="RS256")
 
 
@@ -49,7 +57,10 @@ ALL_SCOPES = ["pipelines:read", "runbooks:read"]
 
 
 def test_valid_token_with_all_scopes_sees_both_tools():
-    assert asyncio.run(visible_tools(token(ALL_SCOPES))) == {"get_pipeline_status", "search_runbooks"}
+    assert asyncio.run(visible_tools(token(ALL_SCOPES))) == {
+        "get_pipeline_status",
+        "search_runbooks",
+    }
 
 
 def test_valid_token_can_call_a_tool():
@@ -73,14 +84,17 @@ def test_tool_without_scope_cannot_be_called():
         asyncio.run(run())
 
 
-@pytest.mark.parametrize("bad", [
-    None,                                              # no token at all
-    "not-a-jwt",
-    token(ALL_SCOPES, private=keypair()[0]),           # signed by someone else's key
-    token(ALL_SCOPES, issuer="evil-issuer"),
-    token(ALL_SCOPES, audience="some-other-service"),  # valid, but meant for another service
-    token(ALL_SCOPES, expires_in=-60),                 # expired
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,  # no token at all
+        "not-a-jwt",
+        token(ALL_SCOPES, private=keypair()[0]),  # signed by someone else's key
+        token(ALL_SCOPES, issuer="evil-issuer"),
+        token(ALL_SCOPES, audience="some-other-service"),  # valid, but meant for another service
+        token(ALL_SCOPES, expires_in=-60),  # expired
+    ],
+)
 def test_bad_tokens_are_rejected(bad):
     with pytest.raises(Exception):
         asyncio.run(visible_tools(bad))
@@ -95,6 +109,7 @@ def test_healthz_needs_no_token():
 def test_every_tool_is_marked_read_only():
     """Policy as a test: a tool that changes something must not be added silently. If this fails,
     put the new tool behind the human-approval gate (graph.py --approve) and update docs/deep-dives/security.md."""
+
     async def run():
         async with asgi_client(SERVER, auth=token(ALL_SCOPES)) as client:
             return await client.list_tools()
@@ -169,7 +184,7 @@ def test_logs_keep_ordinary_messages():
 # --- Ollama API key (src/security.py, checked by ollama-proxy) -------------------------------
 def test_ollama_key_is_sent_only_when_configured(tmp_path, monkeypatch):
     monkeypatch.delenv("OLLAMA_API_KEY_FILE", raising=False)
-    assert security.ollama_headers() == {}                      # plain mode: no credential
+    assert security.ollama_headers() == {}  # plain mode: no credential
     key = tmp_path / "ollama_api_key"
     key.write_text("k3y-for-the-proxy\n")
     monkeypatch.setenv("OLLAMA_API_KEY_FILE", str(key))
@@ -180,7 +195,10 @@ def test_ollama_key_is_sent_only_when_configured(tmp_path, monkeypatch):
 def test_commit_hook_and_secret_scan_use_the_same_gitleaks():
     root = Path(__file__).resolve().parent.parent
     makefile = (root / "Makefile").read_text()
-    pinned = next(line.split("?=")[1].strip() for line in makefile.splitlines()
-                  if line.startswith("GITLEAKS ?="))
-    assert "@sha256:" in pinned                                  # pinned by digest, not a tag
+    pinned = next(
+        line.split("?=")[1].strip()
+        for line in makefile.splitlines()
+        if line.startswith("GITLEAKS ?=")
+    )
+    assert "@sha256:" in pinned  # pinned by digest, not a tag
     assert pinned in (root / ".pre-commit-config.yaml").read_text()

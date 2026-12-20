@@ -17,7 +17,11 @@ from pathlib import Path
 
 async def main(agent_name: str) -> int:
     run_agent = importlib.import_module(f"agent.{agent_name}").run_agent
-    questions = [json.loads(l) for l in Path(__file__).with_name("questions.jsonl").read_text().splitlines() if l.strip()]
+    questions = [
+        json.loads(l)
+        for l in Path(__file__).with_name("questions.jsonl").read_text().splitlines()
+        if l.strip()
+    ]
 
     passed = 0
     for q in questions:

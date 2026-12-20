@@ -40,15 +40,18 @@ def read_lock() -> dict[str, str]:
 
 
 def write_lock(pins: dict[str, str]) -> None:
-    header = ("# Pinned model manifests (sha256). Checked by `make pull-models`;\n"
-              "# change only on purpose, with `make pin-models` (docs/deep-dives/security.md, section 5).\n")
+    header = (
+        "# Pinned model manifests (sha256). Checked by `make pull-models`;\n"
+        "# change only on purpose, with `make pin-models` (docs/deep-dives/security.md, section 5).\n"
+    )
     LOCK.write_text(header + "".join(f"{n} {d}\n" for n, d in sorted(pins.items())))
 
 
 def main(update: bool) -> int:
     wanted = [full_name(os.environ["CHAT_MODEL"]), full_name(os.environ["EMBED_MODEL"])]
-    client = Client(host=os.environ["OLLAMA_BASE_URL"], verify=tls_verify(),
-                    headers=ollama_headers())
+    client = Client(
+        host=os.environ["OLLAMA_BASE_URL"], verify=tls_verify(), headers=ollama_headers()
+    )
     installed = {m.model: m.digest for m in client.list().models}
     pins = read_lock()
 
@@ -68,8 +71,10 @@ def main(update: bool) -> int:
             print(f"NOT PINNED  {m} {installed[m][:12]}: review it, then `make pin-models`")
             failed = True
         elif pins[m] != installed[m]:
-            print(f"CHANGED     {m}: pinned {pins[m][:12]}, installed {installed[m][:12]}. The tag "
-                  "now points to other weights. Review, then `make pin-models`, or restore them.")
+            print(
+                f"CHANGED     {m}: pinned {pins[m][:12]}, installed {installed[m][:12]}. The tag "
+                "now points to other weights. Review, then `make pin-models`, or restore them."
+            )
             failed = True
         else:
             print(f"ok          {m} {installed[m][:12]}")

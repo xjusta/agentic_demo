@@ -7,7 +7,7 @@ import llm
 
 def test_plain_mode_sends_a_placeholder_key(monkeypatch):
     monkeypatch.delenv("LLM_API_KEY_FILE", raising=False)
-    assert llm.api_key() == "no-key-in-plain-mode"   # the client needs a value; the proxy ignores it
+    assert llm.api_key() == "no-key-in-plain-mode"  # the client needs a value; the proxy ignores it
 
 
 def test_secure_mode_reads_the_key_from_its_file(monkeypatch, tmp_path):
@@ -19,7 +19,7 @@ def test_secure_mode_reads_the_key_from_its_file(monkeypatch, tmp_path):
 
 def test_temperature_is_explicit_and_configurable(monkeypatch):
     monkeypatch.delenv("LLM_TEMPERATURE", raising=False)
-    assert llm.temperature() == 0.8                    # never the server's own default
+    assert llm.temperature() == 0.8  # never the server's own default
     monkeypatch.setenv("LLM_TEMPERATURE", "0")
     assert llm.temperature() == 0.0
 
@@ -38,4 +38,4 @@ def test_every_client_uses_the_same_settings(monkeypatch):
         assert str(client.base_url).rstrip("/") == "http://example.invalid:9/v1"
     chat = llm.chat_model()
     assert chat.model_name == "some-model" and chat.temperature == 0.8
-    assert chat.use_responses_api is False             # Chat Completions: what Ollama and vLLM serve
+    assert chat.use_responses_api is False  # Chat Completions: what Ollama and vLLM serve

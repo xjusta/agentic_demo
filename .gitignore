@@ -10,3 +10,7 @@ secrets/
 # make sbom / make scan output and the Grype vulnerability DB cache
 reports/
 .cache/
+
+# Claude Code: personal settings, memory and local instructions. Never commit.
+.claude/
+CLAUDE.local.md

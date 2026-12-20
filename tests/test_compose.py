@@ -20,9 +20,24 @@ pytestmark = pytest.mark.skipif(shutil.which("docker") is None, reason="needs th
 
 def config(mode: str) -> dict:
     env = {**os.environ, "COMPOSE_FILE": MODES[mode]}
-    out = subprocess.run(["docker", "compose", "--profile", "agent", "--profile", "tools",
-                          "config", "--format", "json"],
-                         cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+    out = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "--profile",
+            "agent",
+            "--profile",
+            "tools",
+            "config",
+            "--format",
+            "json",
+        ],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     return json.loads(out.stdout)
 
 
@@ -50,8 +65,11 @@ def test_ports_bind_to_localhost_only(cfg):
 def test_only_the_model_download_has_internet(cfg):
     default = cfg["networks"]["default"]
     assert default["driver_opts"]["com.docker.network.bridge.enable_ip_masquerade"] == "false"
-    expected = {"ollama-pull": {"downloads"}, "ollama": {"ollama"},
-                "ollama-proxy": {"default", "ollama"}}
+    expected = {
+        "ollama-pull": {"downloads"},
+        "ollama": {"ollama"},
+        "ollama-proxy": {"default", "ollama"},
+    }
     for name, svc in cfg["services"].items():
         assert set(svc.get("networks", {})) == expected.get(name, {"default"}), name
 
@@ -69,9 +87,13 @@ def test_only_the_proxy_reaches_ollama(cfg):
 def test_images_are_pinned_or_built_from_pinned_bases(cfg):
     for name, svc in cfg["services"].items():
         if "build" in svc:
-            dockerfile = Path(svc["build"]["context"]) / svc["build"].get("dockerfile", "Dockerfile")
+            dockerfile = Path(svc["build"]["context"]) / svc["build"].get(
+                "dockerfile", "Dockerfile"
+            )
             froms = [l for l in dockerfile.read_text().splitlines() if l.startswith("FROM ")]
-            assert froms and all("@sha256:" in l for l in froms), f"{name}: unpinned FROM in {dockerfile}"
+            assert froms and all("@sha256:" in l for l in froms), (
+                f"{name}: unpinned FROM in {dockerfile}"
+            )
         else:
             assert "@sha256:" in svc["image"], f"{name}: image {svc['image']} is not pinned"
 
@@ -94,8 +116,11 @@ def test_secure_mode_gives_every_model_client_the_key():
 
 
 def allowed_paths(caddyfile: str) -> set[str]:
-    [line] = [l for l in (ROOT / "src/ollama" / caddyfile).read_text().splitlines()
-              if l.strip().startswith("@allowed path")]
+    [line] = [
+        l
+        for l in (ROOT / "src/ollama" / caddyfile).read_text().splitlines()
+        if l.strip().startswith("@allowed path")
+    ]
     return set(line.split()[2:])
 
 
@@ -104,9 +129,13 @@ def test_proxy_allows_only_what_the_repo_uses():
     Never the model-management API: a client may use the models, not replace them."""
     api = {"/api/version", "/api/tags", "/v1/chat/completions", "/v1/embeddings", "/v1/models"}
     assert allowed_paths("Caddyfile") == api | {"/"}
-    assert allowed_paths("Caddyfile.tls") == api   # "/" is the key-free health check there
+    assert allowed_paths("Caddyfile.tls") == api  # "/" is the key-free health check there
     for paths in (allowed_paths("Caddyfile"), allowed_paths("Caddyfile.tls")):
-        assert not {p for p in paths if p.split("/")[-1] in {"pull", "create", "delete", "copy", "push", "blobs"}}
+        assert not {
+            p
+            for p in paths
+            if p.split("/")[-1] in {"pull", "create", "delete", "copy", "push", "blobs"}
+        }
 
 
 def test_containers_reach_the_model_only_through_the_openai_compatible_api():
@@ -115,7 +144,9 @@ def test_containers_reach_the_model_only_through_the_openai_compatible_api():
             env = svc.get("environment", {})
             assert "OLLAMA_BASE_URL" not in env, f"{mode}/{name}: use LLM_BASE_URL (src/llm.py)"
             if "LLM_BASE_URL" in env:
-                assert env["LLM_BASE_URL"].startswith(("http://ollama-proxy:", "https://ollama-proxy:")), name
+                assert env["LLM_BASE_URL"].startswith(
+                    ("http://ollama-proxy:", "https://ollama-proxy:")
+                ), name
                 assert env["LLM_BASE_URL"].endswith("/v1"), name
 
 

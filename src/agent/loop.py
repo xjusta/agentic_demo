@@ -45,17 +45,26 @@ async def run_agent(question: str) -> dict:
         # Step 1: ask the tool server what it offers, and describe those tools to the model in
         # the OpenAI tool format. The model never sees our Python code, only these schemas.
         tools = [
-            {"type": "function",
-             "function": {"name": t.name, "description": t.description, "parameters": t.input_schema}}
+            {
+                "type": "function",
+                "function": {
+                    "name": t.name,
+                    "description": t.description,
+                    "parameters": t.input_schema,
+                },
+            }
             for t in await mcp.list_tools()
         ]
-        messages = [{"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": question}]
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": question},
+        ]
 
         for _ in range(MAX_ITERATIONS):
             # Step 2: call the model with the whole conversation so far plus the tool list.
             response = await client.chat.completions.create(
-                model=model, messages=messages, tools=tools, temperature=llm.temperature())
+                model=model, messages=messages, tools=tools, temperature=llm.temperature()
+            )
             reply = response.choices[0].message
             messages.append(reply.model_dump(exclude_none=True))  # the model's turn, as a dict
 
@@ -77,8 +86,10 @@ async def run_agent(question: str) -> dict:
                 # tool_call_id ties this result to the request it answers.
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": content})
 
-    return {"answer": "(stopped: reached the iteration limit without a final answer)",
-            "tools_called": tools_called}
+    return {
+        "answer": "(stopped: reached the iteration limit without a final answer)",
+        "tools_called": tools_called,
+    }
 
 
 if __name__ == "__main__":

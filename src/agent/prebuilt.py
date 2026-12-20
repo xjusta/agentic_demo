@@ -8,7 +8,6 @@ older tutorials use `langgraph.prebuilt.create_react_agent`; that still exists i
 version but is the older entry point, so it is not used here. See docs/deep-dives/agents.md.
 """
 
-
 from langchain.agents import create_agent
 from langchain.mcp import MCPAdapter
 from langchain_core.messages import AIMessage, HumanMessage
@@ -16,7 +15,9 @@ from langgraph.errors import GraphRecursionError
 
 from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
 import llm  # how to reach the model (OpenAI-compatible API): src/llm.py
-from security import mcp_client  # connection settings only (TLS, token): docs/deep-dives/security.md
+from security import (
+    mcp_client,
+)  # connection settings only (TLS, token): docs/deep-dives/security.md
 
 
 async def run_agent(question: str) -> dict:
@@ -33,8 +34,10 @@ async def run_agent(question: str) -> dict:
                 config={"recursion_limit": 2 * MAX_ITERATIONS + 1},  # same guard as graph.py
             )
         except GraphRecursionError:
-            return {"answer": "(stopped: reached the iteration limit without a final answer)",
-                    "tools_called": []}
+            return {
+                "answer": "(stopped: reached the iteration limit without a final answer)",
+                "tools_called": [],
+            }
 
     messages = final["messages"]
     tools_called = [c["name"] for m in messages if isinstance(m, AIMessage) for c in m.tool_calls]

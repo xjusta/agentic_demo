@@ -17,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pre-commit==4.7.0",  # runs the git hooks in .pre-commit-config.yaml (make hooks)
+    "ruff==0.17.8",       # linter and formatter (pyproject.toml [tool.ruff])
     "pytest",
 ]
 
@@ -26,3 +27,8 @@ package = false  # a set of scripts, not an installable package
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.ruff]
+# Lint and format: `uv run ruff check` and `uv run ruff format` (both run in the commit hook and CI).
+line-length = 100  # the comments and docs here are wrapped at about 100 columns
+target-version = "py314"

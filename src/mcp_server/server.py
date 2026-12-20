@@ -49,9 +49,11 @@ def auth_from_env() -> AuthProvider | None:
     return JWTVerifier(
         jwks_uri=jwks_uri,
         http_client=httpx2.AsyncClient(verify=tls_verify(), timeout=10),
-        issuer=os.environ["MCP_JWT_ISSUER"],      # KeyError on purpose: fail closed, not open
+        issuer=os.environ["MCP_JWT_ISSUER"],  # KeyError on purpose: fail closed, not open
         audience=os.environ["MCP_JWT_AUDIENCE"],
     )
+
+
 # ------------------------------------------------------------------------------------------
 
 

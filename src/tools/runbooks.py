@@ -15,7 +15,9 @@ Retriever = Callable[[str, int], list[RunbookHit]]
 MAX_QUERY_CHARS = 500  # a question or an error line; anything longer is cut, not embedded whole
 
 
-def search_runbooks(query: str, top_k: int = 3, retriever: Retriever | None = None) -> list[RunbookHit]:
+def search_runbooks(
+    query: str, top_k: int = 3, retriever: Retriever | None = None
+) -> list[RunbookHit]:
     """Find the runbook passages most relevant to a question or error message.
 
     `retriever` is the function that does the actual vector search. Production code leaves it
