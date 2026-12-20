@@ -293,6 +293,7 @@ containers are recreated to load them. If the stack was left down for months, ju
 | `src/rag/` | ingest and retrieval, the prompt-injection tripwire |
 | `src/mcp_server/` | the MCP server |
 | `src/agent/` | the three agents |
+| `src/llm.py` | how every part reaches the model: URL, key, temperature (OpenAI-compatible API) |
 | `src/security.py` | TLS and token settings for the clients |
 | `src/keycloak/`, `src/ollama/` | image builds (Keycloak, Ollama and its Caddy proxy) |
 | `scripts/` | local secrets, the model check, `make doctor` |
@@ -302,6 +303,8 @@ containers are recreated to load them. If the stack was left down for months, ju
 | `docs/course/` | the course, numbered parts 00 to 14 |
 | `docs/deep-dives/` | design, security and production details behind the parts |
 | `docs/reference/` | this page, troubleshooting, glossary, tech stack |
-| `.pre-commit-config.yaml`, `.github/workflows/` | git hooks (secret scan before each commit), CI |
+| `.pre-commit-config.yaml`, `.github/workflows/` | git hooks (secret scan and ruff before each commit), CI |
+| `.github/CODEOWNERS` | who must approve a pull request |
+| `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md` | the map, what's next, how to contribute, how to report a vulnerability |
 | `deploy/` | empty placeholder for future Kubernetes manifests |
 | `models.lock` | pinned model digests |

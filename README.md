@@ -70,6 +70,7 @@ after any part. The list of parts, with what each one teaches:
 | [`docs/deep-dives/`](docs/deep-dives/README.md) | the details behind the parts: agents, security, request flows, portability, production gaps |
 | [`docs/reference/`](docs/reference/commands.md) | look things up: commands and switches, troubleshooting, glossary, tech stack |
 | [`ROADMAP.md`](ROADMAP.md) | what this repo will build next, and why |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md) | how to propose a change; how to report a vulnerability privately |
 
 ## Why Ollama, and not vLLM?
 
