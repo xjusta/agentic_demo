@@ -120,16 +120,16 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
   line, same in both security modes ([portability.md](portability.md), "GPU"). Tested on one machine (RTX 5070 Ti,
   WSL2, toolkit 1.20.1): the hardened container runs on the GPU unchanged and the 8 evals take
   about 5 s instead of 47 s. Not yet done: a bigger model, other GPUs, a cloud GPU node.
-- **Moving to vLLM later is moderate work.** Infrastructure is easy (the proxy
-  and secret-file patterns carry over). Code: `graph.py` and `prebuilt.py` swap `ChatOllama`
-  for an OpenAI-compatible client (about a line each), `loop.py` needs an OpenAI-format
-  rewrite, and embeddings stay on Ollama at first (moving them means re-running `make ingest`).
-  The time goes into tool calling: a parser matching the model, then re-running the evals.
-  Preparation that changes no behaviour: build the chat client in one function instead of three
-  places, behind an `LLM_BACKEND` variable (section 8).
+- **Moving to vLLM: the code part is done (2026-12-20).** Every model call goes through the
+  OpenAI-compatible API in one module (`src/llm.py`), so the agents and RAG need only new values
+  for `LLM_BASE_URL`, `LLM_API_KEY_FILE` and the model names. What is left is on the server
+  side: run vLLM with tool calling switched on and the tool-call parser that matches the model
+  (check vLLM's docs for the current flags), decide where the embeddings are served (moving them
+  means re-running `make ingest`), and re-run the evals: tool calling is what differs most
+  between models and servers.
 
 ### 6. Quality engineering
-- Today there are 64 tests (14 for tools, RAG and the MCP server, 20 for security, 11 for Keycloak, 8 for the secret lifecycle, 11 for the Compose policy; 7 of the Keycloak ones need the service running). Add integration tests against the containers, contract tests for
+- Today there are 74 tests (14 for tools, RAG and the MCP server, 20 for security, 11 for Keycloak, 10 for the secret lifecycle, 14 for the Compose policy, 5 for the model client; 7 of the Keycloak ones need the service running). Add integration tests against the containers, contract tests for
   the tool signatures, and load tests.
 - Linting, type checking and dependency-update automation in CI.
 - Config validation is built: `make check-config` (`docker compose config` for both modes and

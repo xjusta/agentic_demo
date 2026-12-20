@@ -29,6 +29,12 @@ def stop(problem: str, fix: str, where: str) -> int:
     return 1
 
 
+def _settings(env_file: Path) -> list[str]:
+    """The variable names an .env example file sets."""
+    return [line.split("=", 1)[0] for line in env_file.read_text().splitlines()
+            if "=" in line and not line.lstrip().startswith("#")]
+
+
 def compose_services() -> dict[str, str]:
     """{service: state} for the running stack; state is the health if there is one."""
     result = subprocess.run(["docker", "compose", "ps", "--format", "json"], cwd=ROOT,
@@ -51,6 +57,13 @@ def main() -> int:
                     f"{COURSE}/01-setup.md")
     secure = "compose.secure.yaml" in os.environ.get("COMPOSE_FILE", "compose.secure.yaml")
     mode = "secure (Keycloak)" if secure else "plain"
+    example = ROOT / (".env.example" if secure else ".env.plain.example")
+    missing_vars = [v for v in _settings(example) if v not in os.environ]
+    if missing_vars:
+        again = "keycloak" if secure else "plain"
+        return stop(f"your .env is older than {example.name}: it lacks {', '.join(missing_vars)}",
+                    f"make mode MODE={again}   (copies the current settings, keeps the old file "
+                    "as .env.bak)", TROUBLESHOOTING)
     ok(f".env found, mode: {mode}, GPU={os.environ.get('GPU', 'false')}")
 
     # 2. Containers
@@ -74,22 +87,37 @@ def main() -> int:
 
     from security import ollama_headers, tls_verify
 
-    # 3. Models (Part 2)
+    # 3. Models (Part 2). Only when the model API is this stack's Ollama: against vLLM or a
+    # hosted API (Part 13) there is nothing to pull or pin, and step 3b checks the API itself.
+    if not os.environ["LLM_BASE_URL"].startswith(os.environ.get("OLLAMA_BASE_URL", "-")):
+        ok("model API is not this stack's Ollama: skipping the Ollama model check")
+    else:
+        try:
+            client = Client(host=os.environ["OLLAMA_BASE_URL"], verify=tls_verify(),
+                            headers=ollama_headers())
+            installed = {m.model for m in client.list().models}
+        except Exception as error:  # noqa: BLE001 - report any failure, the fix is the same
+            return stop(f"cannot reach the model proxy ({type(error).__name__}: {error})",
+                        "make mode   (does .env match the running stack?), then make up",
+                        f"{COURSE}/02-language-model.md")
+        models = [m if ":" in m else f"{m}:latest"
+                  for m in (os.environ["CHAT_MODEL"], os.environ["EMBED_MODEL"])]
+        missing = [m for m in models if m not in installed]
+        if missing:
+            return stop(f"models not downloaded: {', '.join(missing)}", "make pull-models",
+                        f"{COURSE}/02-language-model.md")
+        ok(f"models downloaded: {', '.join(models)}")
+
+    # 3b. The same models over the OpenAI-compatible API the agents use (Parts 2 and 13)
+    import llm
     try:
-        client = Client(host=os.environ["OLLAMA_BASE_URL"], verify=tls_verify(),
-                        headers=ollama_headers())
-        installed = {m.model for m in client.list().models}
-    except Exception as error:  # noqa: BLE001 - report any failure, the fix is the same
-        return stop(f"cannot reach the model proxy ({type(error).__name__}: {error})",
+        served = {m.id for m in llm.sync_client().models.list()}
+    except Exception as error:  # noqa: BLE001
+        return stop(f"the model API at {os.environ['LLM_BASE_URL']} refuses "
+                    f"({type(error).__name__}: {error})",
                     "make mode   (does .env match the running stack?), then make up",
-                    f"{COURSE}/02-language-model.md")
-    models = [m if ":" in m else f"{m}:latest"
-              for m in (os.environ["CHAT_MODEL"], os.environ["EMBED_MODEL"])]
-    missing = [m for m in models if m not in installed]
-    if missing:
-        return stop(f"models not downloaded: {', '.join(missing)}", "make pull-models",
-                    f"{COURSE}/02-language-model.md")
-    ok(f"models downloaded: {', '.join(models)}")
+                    f"{COURSE}/13-from-demo-to-real-work.md")
+    ok(f"model API answers at {os.environ['LLM_BASE_URL']} ({len(served)} models)")
 
     # 4. Runbooks in the vector database (Part 4)
     from rag import COLLECTION, qdrant

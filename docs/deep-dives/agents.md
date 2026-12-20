@@ -61,8 +61,9 @@ of a "bad" agent.
 
 ## 3. `loop.py`: the agent by hand
 
-About 40 lines of logic, no framework. The only libraries are the Ollama client (talk to the
-model) and the MCP client (talk to the tool server). Read `run_agent` top to bottom:
+About 40 lines of logic, no framework. The only libraries are the OpenAI client (talk to the
+model over the OpenAI-compatible API, `src/llm.py`) and the MCP client (talk to the tool
+server). Read `run_agent` top to bottom:
 
 1. **List the tools** from the MCP server and describe them to the model as JSON schemas. The
    model never sees our Python code, only each tool's name, description and parameters.
@@ -94,7 +95,7 @@ START ──► [model] ──tool call?──yes──► [tools] ──┐
 | `recursion_limit` | step cap | `MAX_ITERATIONS` |
 
 `build_graph()` has a comment on each piece saying which lines of `loop.py` it replaces:
-`ChatOllama(...).bind_tools(tools)` replaces the hand-built tool schemas, the `model` node
+`llm.chat_model().bind_tools(tools)` replaces the hand-built tool schemas, the `model` node
 replaces the model call, `ToolNode` replaces the `for call in reply.tool_calls:` block, and
 `route_after_model` is the "tool call?" check.
 
@@ -162,7 +163,13 @@ repo follows the current docs instead:
 - MCP server: the standalone `fastmcp` 4.1.0 package. Using `fastmcp` on both sides keeps one
   library. `loop.py` uses the `fastmcp` client directly, with no LangChain.
 - graph building blocks: `StateGraph`, `MessagesState`, `ToolNode` from `langgraph`
-- model: `langchain_ollama.ChatOllama` with `bind_tools`
+- model: the OpenAI-compatible API everywhere (`src/llm.py`): the `openai` client in `loop.py`
+  and for the embeddings, `langchain_openai.ChatOpenAI` with `bind_tools` in `graph.py` and
+  `prebuilt.py`, with `use_responses_api=False` (Chat Completions, which Ollama, vLLM and most
+  providers serve). Until 2026-12 the repo used Ollama's own API (`ollama` client, `ChatOllama`).
+  The temperature is set explicitly (0.8, Ollama's own default), because Ollama's `/v1`
+  defaults to 1.0; with it, the eval scores stayed in the same range (reference, "Evals"). The
+  `ollama` package is still used, only for the model pin check and `make doctor`.
 - approval: `langgraph.types.interrupt` / `Command` and
   `langgraph.checkpoint.memory.InMemorySaver`
 

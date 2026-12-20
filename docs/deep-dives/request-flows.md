@@ -95,14 +95,14 @@ sequenceDiagram
 
 | # | From → to | What and why | Credential sent | Checked by |
 |---|---|---|---|---|
-| 1 | agent → Ollama (via Caddy) | the question and the list of tools the model may ask for | `Authorization: Bearer <ollama_api_key>` | Caddy checks the key and allows only the endpoints the repo uses (no model management); agent checks Caddy's certificate against `ca.crt`. Ollama itself checks nothing |
+| 1 | agent → Ollama (via Caddy) | the question and the list of tools the model may ask for (`POST /v1/chat/completions`) | `Authorization: Bearer <ollama_api_key>` | Caddy checks the key and allows only the endpoints the repo uses (no model management); agent checks Caddy's certificate against `ca.crt`. Ollama itself checks nothing |
 | 2 | Ollama → agent | the model asks for a tool call | | |
 | 3 | agent → Keycloak | the agent needs a token for the MCP server, so it asks Keycloak (client-credentials grant) | client ID + secret | Keycloak: right secret, client enabled. Agent checks Keycloak's certificate |
 | 4 | Keycloak → agent | access token: `iss=https://keycloak:8443/realms/incident-triage`, `aud=incident-triage-mcp`, `scope="pipelines:read runbooks:read"`, valid 300 s | | |
 | 5 | agent → MCP server | the tool call | `Authorization: Bearer <token>` | MCP server, section 3 |
 | 6 | MCP server → Keycloak | to check a token's signature the server needs Keycloak's public key. It asks only on the first call (and if Keycloak's key changes); afterwards it uses its copy | none (public keys) | MCP server checks Keycloak's certificate |
 | 7 | Keycloak → MCP server | the public keys (JWKS) | | |
-| 8 | MCP server → Ollama (via Caddy) | the search text, to turn it into a vector | `Authorization: Bearer <ollama_api_key>` | as 1 |
+| 8 | MCP server → Ollama (via Caddy) | the search text, to turn it into a vector (`POST /v1/embeddings`) | `Authorization: Bearer <ollama_api_key>` | as 1 |
 | 9 | Ollama → MCP server | the vector | | |
 | 10 | MCP server → Qdrant | vector search | `api-key: <qdrant_api_key>` | Qdrant checks the key; MCP server checks Qdrant's certificate |
 | 11 | Qdrant → MCP server | the best matching runbook chunks | | |
@@ -174,18 +174,19 @@ In plain mode only the argument checks run.
 ## 4. Loading the runbooks (`make ingest`, runs on the host)
 
 ```
- data/corpus/*.md ─► chunk ─► injection check ─► embed ──────────► upsert
-                              (quarantine and     via Ollama        into Qdrant
-                              log bad chunks)     https, no token   https + api-key
+ data/corpus/*.md ─► chunk ─► injection check ─► embed ─────────────────► upsert
+                              (quarantine and     POST /v1/embeddings      into Qdrant
+                              log bad chunks)     via ollama-proxy,        https + api-key
+                                                  https + api key
 ```
-Ingest talks to Ollama and Qdrant directly. It does not go through the MCP server, so no MCP
+Ingest talks to the model API (through ollama-proxy) and to Qdrant directly. It does not go through the MCP server, so no MCP
 token is involved.
 
 ## 5. Ports on the host (all `127.0.0.1`)
 
 | Port | Service | Notes |
 |---|---|---|
-| 11435 | ollama-proxy (Caddy) → Ollama | https and an API key (plain http, no key in plain mode); only chat, embed, tags, show and version pass, anything else is a 403. Ollama's own port 11434 is **not** published in either mode |
+| 11435 | ollama-proxy (Caddy) → Ollama | https and an API key (plain http, no key in plain mode); only the OpenAI-compatible chat, embeddings and models calls (`/v1/...`), plus Ollama's tags and version, pass; anything else is a 403. Ollama's own port 11434 is **not** published in either mode |
 | 6333 | Qdrant | https, needs the API key |
 | 8000 | MCP server | https, needs the token (except `/healthz`) |
 | 8443 | Keycloak | https; token endpoint for agents on the host, and the admin console. Not present in plain mode |

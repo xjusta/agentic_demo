@@ -55,7 +55,8 @@ after any part. The list of parts, with what each one teaches:
 > serve models in production with **vLLM**, or use a hosted API. vLLM is built for GPU
 > servers, mainly NVIDIA, which most of our laptops aren't. What you learn here carries over
 > unchanged: the message format, tools, the agent loop, RAG, MCP, evals and the security
-> layers. Changing the model server is one URL and one line that creates the model client.
+> layers. The agents even use the same OpenAI-compatible API that vLLM serves, so switching
+> is configuration: a URL, a key and the model names.
 > [Part 13](docs/course/13-from-demo-to-real-work.md) explains it in detail.
 
 ## What you need

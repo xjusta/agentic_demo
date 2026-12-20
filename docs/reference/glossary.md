@@ -17,7 +17,7 @@ Every AI term the course uses, and the part that explains it.
 | **LLM** | large language model: a program that continues text, trained on a lot of text. [Part 2](../course/02-language-model.md) |
 | **MCP** | Model Context Protocol: a standard API for listing and calling tools. [Part 5](../course/05-mcp.md) |
 | **Model / weights** | the file of numbers an LLM learned; `llama3.2:3b` has 3 billion. [Part 2](../course/02-language-model.md) |
-| **OpenAI-compatible API** | the `/v1/chat/completions` request format that most model servers and hosted APIs accept, vLLM and Ollama included. [Part 13](../course/13-from-demo-to-real-work.md) |
+| **OpenAI-compatible API** | the `/v1/chat/completions` and `/v1/embeddings` request format that most model servers and hosted APIs accept, vLLM and Ollama included; this repo uses it everywhere. [Part 2](../course/02-language-model.md) |
 | **Ollama** | the server that runs models and answers HTTP requests; runs on any laptop, with or without a GPU. [Part 2](../course/02-language-model.md) |
 | **Prompt** | everything sent to the model: system prompt, conversation, tool results. [Part 6](../course/06-agent-loop.md) |
 | **Prompt injection** | text in the model's input that tries to give it new instructions. [Part 10](../course/10-prompt-injection.md) |
@@ -25,7 +25,8 @@ Every AI term the course uses, and the part that explains it.
 | **RAG** | retrieval-augmented generation: find relevant text first, then answer from it. [Part 4](../course/04-rag.md) |
 | **Scope** | a permission inside a token; here one per tool. [Part 9](../course/09-secure-mode.md) |
 | **System prompt** | the hidden first message with the model's role and rules. [Part 6](../course/06-agent-loop.md) |
-| **Token (model)** | a piece of a word; models read and write in tokens (speed is measured in tokens per second). [Part 0](../course/00-prerequisites.md) |
+| **Temperature** | how random the model's choice of each next word is; 0 is the least random. [Part 2](../course/02-language-model.md) |
+| **Token (model)** | a piece of a word; models read and write in tokens (speed is measured in tokens per second, hosted APIs bill per token). [Part 2](../course/02-language-model.md) |
 | **Token (security)** | a credential, here a JWT. [Part 9](../course/09-secure-mode.md) |
 | **Tool** | a function the model can ask the agent to run, described by name, description and parameters. [Part 3](../course/03-tools.md) |
 | **Vector database** | a database that finds stored items closest in meaning to a query. [Part 4](../course/04-rag.md) |

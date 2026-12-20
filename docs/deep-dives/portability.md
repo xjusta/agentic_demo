@@ -7,7 +7,7 @@ configuration changing.
 
 ## How it is built that way
 - One process per container. Every service is configured only by environment variables:
-  `OLLAMA_BASE_URL`, `VECTOR_DB_URL`, `MCP_SERVER_URL`, `CHAT_MODEL`, `EMBED_MODEL`, `LOG_LEVEL`.
+  `LLM_BASE_URL`, `VECTOR_DB_URL`, `MCP_SERVER_URL`, `CHAT_MODEL`, `EMBED_MODEL`, `LOG_LEVEL`.
 - No hostname is hardcoded. `src/rag` fails with a clear message if a variable is missing.
 - Services find each other by name (`http://ollama-proxy:8080` in Compose). A Kubernetes Service name
   or a remote hostname is the same kind of change: a new value for the variable.
@@ -15,10 +15,10 @@ configuration changing.
 - Images are pinned by digest; Python deps are pinned in `uv.lock`.
 - Every container runs as non-root with a read-only root filesystem where practical (Ollama,
   Qdrant, Caddy, the MCP server, the agent, Keycloak).
-- **One exception: the model server's API.** The agents use Ollama's own API (`ollama` client,
-  `ChatOllama`). Moving to vLLM or a hosted, OpenAI-compatible API means changing the line that
-  creates the model client, not the agent logic: see
-  [course Part 13](../course/13-from-demo-to-real-work.md#step-133-what-changes).
+- **The model server is configuration too.** The agents and RAG use the OpenAI-compatible API
+  (`src/llm.py`, `LLM_BASE_URL`), which Ollama, vLLM and most hosted APIs serve. Only the
+  Ollama-specific jobs (model pin check, `make doctor`) use Ollama's own API, through
+  `OLLAMA_BASE_URL`. See [course Part 13](../course/13-from-demo-to-real-work.md#step-133-what-changes).
 
 ## State (the only state in the repo)
 | Volume | Mount | Contents | Rebuild |
@@ -99,10 +99,15 @@ What a GPU setup needs (NVIDIA, Linux or WSL2; check the current Ollama and NVID
 Other cases:
 - **AMD GPU:** needs Ollama's ROCm image and device mappings, a different setup.
 - **Apple Silicon:** Docker cannot use the Mac GPU. Run Ollama natively on the Mac and set
-  `OLLAMA_BASE_URL` to it.
+  `LLM_BASE_URL` (its URL plus `/v1`) and `OLLAMA_BASE_URL` to it (see the next point for the
+  containers).
 - **Kubernetes:** needs a GPU node plus the NVIDIA device plugin, and a PVC for models.
 - **Reuse a native Ollama** on any machine (already set up for its GPU) by pointing
-  `OLLAMA_BASE_URL` at it. This is the simplest GPU path, since it skips Docker GPU setup.
+  `LLM_BASE_URL` (plus `/v1`) and `OLLAMA_BASE_URL` at it. This is the simplest GPU path, since
+  it skips Docker GPU setup. `.env` only covers what runs on the host. The `mcp-server` and
+  `agent` containers set their own `LLM_BASE_URL` in the Compose files, and `mcp-server` embeds
+  every search question, so point it at the same server
+  ([course Part 13](../course/13-from-demo-to-real-work.md#step-133-what-changes)).
 
 ## Choices made because of tool limitations
 - **Ollama runs from `src/ollama/Dockerfile`.** The upstream image stores models under

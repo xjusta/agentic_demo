@@ -30,7 +30,8 @@ Installing the tools is [course Part 0](../course/00-prerequisites.md).
  mcp-server ──► src/tools ──┬─► get_pipeline_status (mock data)
    (fastmcp)                └─► search_runbooks ──► Qdrant  (VECTOR_DB_URL)
                                         │
- agent ──────────► Ollama (chat)        └─ embeddings ──► Ollama (OLLAMA_BASE_URL)
+ agent ──────────► model API (chat)     └─ embeddings ──► model API
+                   (LLM_BASE_URL: OpenAI-compatible /v1, served by Ollama via ollama-proxy)
 ```
 
 | Container | Role |
@@ -136,13 +137,17 @@ and Qdrant's `Failed to obtain server version`.
 and the answer contains every expected string. It is a smoke test, not a benchmark.
 
 Results with `llama3.2:3b` after tuning the prompt and tool descriptions
-([agents](../deep-dives/agents.md), section 8), one number per run:
+([agents](../deep-dives/agents.md), section 8), one number per run, over the OpenAI-compatible
+API at temperature 0.8 (secure mode, CPU, 2026-12-20):
 
 | Agent | Passed |
 |---|---|
-| loop | 7/8, 5/8 |
-| graph | 7/8, 8/8, 8/8 |
+| loop | 7/8, 6/8 |
+| graph | 7/8, 5/8, 8/8, 7/8, 7/8 |
 | prebuilt | 8/8, 7/8 |
+
+Before the move to that API (Ollama's own API): loop 7/8, 5/8; graph 7/8, 8/8, 8/8; prebuilt
+8/8, 7/8. The same range.
 
 Runs in secure mode with Keycloak tokens land in the same range ([security](../deep-dives/security.md),
 section 9). Results vary between runs, so run each agent more than once.
@@ -200,7 +205,10 @@ Set a switch on the command line (`make run AGENT=graph`), or as a line in `.env
 | `AGENT` | `loop`, `graph`, `prebuilt` | `loop` | `run`, `run-container`, `eval` |
 | `Q` | any question, in quotes | a built-in question | `run`, `run-container` |
 | `APPROVE` | `true` | off | `run` with `AGENT=graph`: asks before every tool call |
-| `CHAT_MODEL` | an Ollama model tag | `llama3.2:3b` | the agents, `pull-models` |
+| `CHAT_MODEL` | a model name the model API serves (with Ollama: a model tag) | `llama3.2:3b` | the agents, `pull-models` |
+| `LLM_BASE_URL` | an OpenAI-compatible API's URL, ending in `/v1` | the proxy, `http(s)://127.0.0.1:11435/v1` | the agents, RAG |
+| `LLM_API_KEY_FILE` | a file holding that API's key | plain: none; secure: `secrets/ollama_api_key` | the agents, RAG |
+| `LLM_TEMPERATURE` | a number, 0 = least random | `0.8` | the agents |
 | `EMBED_MODEL` | an Ollama embedding model | `nomic-embed-text` | RAG, `pull-models`; run `make ingest` after a change |
 | `OLLAMA_MEM_LIMIT` | a Docker memory size | `8g` | the `ollama` container |
 | `OLLAMA_CPUS` | number of CPUs | `0` (no limit) | the `ollama` container |
@@ -214,6 +222,13 @@ Without `make`, the graph agent's `--approve` flag does what `APPROVE=true` does
 
 Everything is an environment variable, set in `.env` (copied from the mode's file). The files
 hold no secret values, only paths to files in `secrets/`.
+- **The model API:** the agents and RAG reach the model only through the OpenAI-compatible API
+  (`src/llm.py`): `LLM_BASE_URL`, `LLM_API_KEY_FILE`, `LLM_TEMPERATURE`. Pointing them at vLLM or
+  a hosted API is a change here and, for the `mcp-server` and `agent` containers, in the Compose
+  files, not in code
+  ([course Part 13](../course/13-from-demo-to-real-work.md#step-133-what-changes)).
+  `OLLAMA_BASE_URL` and `OLLAMA_API_KEY_FILE` are Ollama's own API, used only by the model pin
+  check and `make doctor`.
 - **Models:** `CHAT_MODEL`, `EMBED_MODEL`. Change them, then `make pull-models`; a new model fails
   the check as `NOT PINNED` until you review it and run `make pin-models` (records it in
   `models.lock`, which you commit).

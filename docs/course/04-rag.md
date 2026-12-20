@@ -15,9 +15,10 @@ meaning get similar numbers, even when they share no words. A second, small mode
 
 **Do:**
 ```
-curl -s http://127.0.0.1:11435/api/embed -d '{"model": "nomic-embed-text", "input": "deploy failed"}' \
-  | python3 -c 'import json,sys; v=json.load(sys.stdin)["embeddings"][0]; print(len(v), "numbers, first five:", v[:5])'
+curl -s http://127.0.0.1:11435/v1/embeddings -d '{"model": "nomic-embed-text", "input": "deploy failed"}' \
+  | python3 -c 'import json,sys; v=json.load(sys.stdin)["data"][0]["embedding"]; print(len(v), "numbers, first five:", v[:5])'
 ```
+This is the embeddings half of the same OpenAI-compatible API as in [Part 2](02-language-model.md).
 
 **You should see:** `768 numbers, first five: [...]`. Each text becomes a point in a
 768-dimensional space, and "close" points have similar meanings.

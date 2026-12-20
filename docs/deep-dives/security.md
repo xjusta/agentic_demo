@@ -40,7 +40,7 @@ was removed to keep two modes; it is in the git history before that date.
 | Per-tool authorization | `server.py` `build_server()` | `get_pipeline_status` needs scope `pipelines:read`, `search_runbooks` needs `runbooks:read`. A token without the scope does not even see the tool. |
 | TLS | `compose.secure.yaml`, `src/ollama/Caddyfile.tls` | MCP server: uvicorn serves https. Qdrant and Keycloak: native TLS. Ollama has no TLS, so the Caddy proxy in front of it (`ollama-proxy`, HTTP/1.1 only) terminates TLS. The proxy runs in plain mode too, serving plain http, so Ollama's own port is never published. Clients trust the dev CA via `TLS_CA_FILE`. |
 | Qdrant API key | `compose.secure.yaml`, `src/rag/__init__.py` | Qdrant rejects requests without the key. A small shim loads it from a file, so it is not in `docker inspect`. |
-| Ollama proxy: key, allowlist, isolation | `src/ollama/Caddyfile*`, `compose.yaml`, `src/security.py` `ollama_headers()` | Ollama has no auth, so its proxy does it. Secure mode: every request but `/` needs `Authorization: Bearer <ollama_api_key>` (Caddy reads the file per request; 401 otherwise). Both modes: only `/api/chat`, `/api/embed`, `/api/tags`, `/api/show`, `/api/version` and `/` pass; the model-management API (pull, create, delete, copy, push, blobs) gets a 403; bodies over 2 MB get a 413; access is logged (Caddy redacts the `Authorization` header). Ollama sits on an `internal` network only the proxy joins, so nothing can skip it, and its model volume is read-only. Load is bounded (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_QUEUE=32`). See section 6. |
+| Ollama proxy: key, allowlist, isolation | `src/ollama/Caddyfile*`, `compose.yaml`, `src/llm.py` (the key as the OpenAI client's `api_key`), `src/security.py` `ollama_headers()` | Ollama has no auth, so its proxy does it. Secure mode: every request but `/` needs `Authorization: Bearer <ollama_api_key>` (Caddy reads the file per request; 401 otherwise). Both modes: only the OpenAI-compatible `/v1/chat/completions`, `/v1/embeddings` and `/v1/models` (what the agents and RAG use, `src/llm.py`), `/api/tags`, `/api/version` and `/` pass; Ollama's own `/api/chat` is blocked too; the model-management API (pull, create, delete, copy, push, blobs) gets a 403; bodies over 2 MB get a 413; access is logged (Caddy redacts the `Authorization` header). Ollama sits on an `internal` network only the proxy joins, so nothing can skip it, and its model volume is read-only. Load is bounded (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_QUEUE=32`). See section 6. |
 | Secrets handling | `scripts/dev_secrets.py`, `secrets/` (gitignored) | All secrets are files, passed by path (`*_FILE` variables, Compose `secrets:`). See section 4. |
 | Input validation | `src/tools/` | Tool arguments come from the model, so they are untrusted: pipeline names are pattern-checked and echoed back at most 64 characters, queries are cut at 500 characters. |
 | Prompt injection | `src/rag/guard.py`, `src/agent/loop.py` | Ingest quarantines chunks with obvious injection phrases ("ignore all previous instructions", fake `<system>` tags). The system prompt says tool results are data, not instructions. |
@@ -246,13 +246,16 @@ image), read-only root filesystems, and limits:
 | keycloak | 1 GB | 2 | 512 | about 500 to 700 MB |
 | vector-db | 1 GB | 2 | 256 | under 100 MB |
 | mcp-server | 512 MB | 2 | 128 | about 125 MB |
-| ollama-proxy | 128 MB | 1 | 256 | about 30 MB, about 100 threads |
+| ollama-proxy | 128 MB | 1 | 256 | about 30 MB, 6 threads (7 processes with its init) |
 | agent | 512 MB | 1 | 128 | |
 
 The limits are ceilings, not reservations: they stop one service from taking the whole machine.
 Raise `OLLAMA_MEM_LIMIT` for a bigger model. Caddy needed one change for this: its official
 binary carries a file capability for low ports, which the kernel refuses to run with no
 capabilities, so `src/ollama/Dockerfile.proxy` copies the binary without it (we use 8080/8443).
+The proxy also runs with `init: true`: its https healthcheck (busybox `wget`) forks a helper that
+Caddy, as PID 1, would never reap, so without an init the zombies filled the process limit
+within about 20 minutes (section 9).
 
 **No internet at run time.** Docker's `internal: true` networks also stop published ports from
 working (checked), so the stack's network instead switches off outbound NAT
@@ -315,6 +318,14 @@ then log request bodies, which contain prompts and runbook text.
 
 ## 9. Evidence (2026-10-22)
 
+- 2026-12-20, after the move to the OpenAI-compatible API: 74 tests pass, including the new
+  allowlist, model-client and `LLM_BASE_URL` tests. On the running stack, secure mode: `/v1/models`
+  401 without the key; `/api/chat` and `/api/pull` 403 with it; chat and embeddings over `/v1`
+  work; all three agents natively and in a container; evals in both modes in their earlier ranges.
+  Same day: the proxy's process count leak found and fixed. In secure mode its https healthcheck
+  (busybox `wget`, which forks `ssl_client`) left one zombie under Caddy every 5 s, so after about
+  20 minutes the 256 `pids_limit` was full and the proxy went unhealthy. `init: true` on the
+  proxy reaps them; checked: the count stays at 7, and `tests/test_compose.py` requires it.
 - 64 tests pass (`uv run pytest`): 14 for tools, RAG and the MCP server, 20 for security (3 of
   them log redaction, 1 the Ollama key header), 11 for Keycloak (7 need Keycloak running and are
   skipped otherwise), 8 for the secret lifecycle, 11 for the Compose policy (hardening, 127.0.0.1

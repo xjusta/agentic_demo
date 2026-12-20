@@ -97,6 +97,10 @@ services:
     user: "10001:10001"
     read_only: true
     tmpfs: [/data, /config]   # caddy wants writable state dirs; nothing in them is needed
+    # A tiny init as PID 1 that reaps orphans. Without it, every https healthcheck (busybox wget
+    # forks ssl_client, which outlives wget) left a zombie under Caddy: one every 5 s, until the
+    # 256-process limit was full after about 20 minutes and the proxy went unhealthy.
+    init: true
     environment:
       XDG_DATA_HOME: /data
       XDG_CONFIG_HOME: /config
@@ -158,7 +162,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       MCP_HOST: 0.0.0.0                       # inside the container only; the host port below is 127.0.0.1
       MCP_PORT: "8000"
-      OLLAMA_BASE_URL: http://ollama-proxy:8080   # service names, not localhost
+      LLM_BASE_URL: http://ollama-proxy:8080/v1   # OpenAI-compatible API (src/llm.py); service names, not localhost
       VECTOR_DB_URL: http://vector-db:6333
       EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}
     ports:
@@ -189,8 +193,9 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       MCP_SERVER_URL: http://mcp-server:8000/mcp
-      OLLAMA_BASE_URL: http://ollama-proxy:8080
+      LLM_BASE_URL: http://ollama-proxy:8080/v1
       CHAT_MODEL: ${CHAT_MODEL:-llama3.2:3b}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.8}        # same as a native run (src/llm.py)
     mem_limit: 512m
     cpus: 1
     pids_limit: 128

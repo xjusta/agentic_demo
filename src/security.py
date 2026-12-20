@@ -6,7 +6,8 @@ docs/deep-dives/security.md) sets them:
 
   TLS_CA_FILE          trust this CA when connecting over https (our local dev CA)
   QDRANT_API_KEY_FILE  API key for Qdrant
-  OLLAMA_API_KEY_FILE  API key that ollama-proxy requires (Ollama itself has no auth)
+  LLM_API_KEY_FILE     API key for the model API (src/llm.py); here the key ollama-proxy requires
+  OLLAMA_API_KEY_FILE  the same key, for the Ollama-only jobs (model pin check, make doctor)
 
 and, for the MCP server, a token *request*: the agent asks an authorization server (our local
 Keycloak) for a short-lived token (OAuth client-credentials grant):
@@ -43,8 +44,9 @@ def read_secret(var: str) -> str | None:
 
 
 def ollama_headers() -> dict[str, str]:
-    """Headers for every Ollama call: the proxy's API key in secure mode, none in plain mode.
-    Ollama has no auth of its own; ollama-proxy (src/ollama/Caddyfile.tls) checks this key."""
+    """Headers for calls to Ollama's own API (the model pin check, make doctor): the proxy's key
+    in secure mode, none in plain mode. Ollama has no auth of its own; ollama-proxy
+    (src/ollama/Caddyfile.tls) checks this key. The agents and RAG use src/llm.py instead."""
     key = read_secret("OLLAMA_API_KEY_FILE")
     return {"Authorization": f"Bearer {key}"} if key else {}
 

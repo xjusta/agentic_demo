@@ -76,17 +76,51 @@ def test_images_are_pinned_or_built_from_pinned_bases(cfg):
             assert "@sha256:" in svc["image"], f"{name}: image {svc['image']} is not pinned"
 
 
-def test_secure_mode_gives_every_ollama_client_the_key():
-    """The proxy checks the key; each service that calls Ollama must have it, as a file."""
+def test_secure_mode_gives_every_model_client_the_key():
+    """The proxy checks the key; each service that calls the model API must have it, as a file."""
     cfg = config("keycloak")
 
     def sources(svc: dict) -> set[str]:
         return {s["source"] for s in svc.get("secrets", [])}
 
     assert "ollama_api_key" in sources(cfg["services"]["ollama-proxy"])
-    clients = [n for n, s in cfg["services"].items() if "OLLAMA_BASE_URL" in s.get("environment", {})]
-    assert clients, "no service calls Ollama?"
+    clients = [n for n, s in cfg["services"].items() if "LLM_BASE_URL" in s.get("environment", {})]
+    assert set(clients) == {"mcp-server", "agent"}, clients
     for name in clients:
         svc = cfg["services"][name]
-        assert svc["environment"].get("OLLAMA_API_KEY_FILE") == "/run/secrets/ollama_api_key", name
+        assert svc["environment"]["LLM_BASE_URL"] == "https://ollama-proxy:8443/v1", name
+        assert svc["environment"].get("LLM_API_KEY_FILE") == "/run/secrets/ollama_api_key", name
         assert "ollama_api_key" in sources(svc), name
+
+
+def allowed_paths(caddyfile: str) -> set[str]:
+    [line] = [l for l in (ROOT / "src/ollama" / caddyfile).read_text().splitlines()
+              if l.strip().startswith("@allowed path")]
+    return set(line.split()[2:])
+
+
+def test_proxy_allows_only_what_the_repo_uses():
+    """The model API (OpenAI-compatible, src/llm.py), the Ollama tags list and health checks.
+    Never the model-management API: a client may use the models, not replace them."""
+    api = {"/api/version", "/api/tags", "/v1/chat/completions", "/v1/embeddings", "/v1/models"}
+    assert allowed_paths("Caddyfile") == api | {"/"}
+    assert allowed_paths("Caddyfile.tls") == api   # "/" is the key-free health check there
+    for paths in (allowed_paths("Caddyfile"), allowed_paths("Caddyfile.tls")):
+        assert not {p for p in paths if p.split("/")[-1] in {"pull", "create", "delete", "copy", "push", "blobs"}}
+
+
+def test_containers_reach_the_model_only_through_the_openai_compatible_api():
+    for mode in ("plain", "keycloak"):
+        for name, svc in config(mode)["services"].items():
+            env = svc.get("environment", {})
+            assert "OLLAMA_BASE_URL" not in env, f"{mode}/{name}: use LLM_BASE_URL (src/llm.py)"
+            if "LLM_BASE_URL" in env:
+                assert env["LLM_BASE_URL"].startswith(("http://ollama-proxy:", "https://ollama-proxy:")), name
+                assert env["LLM_BASE_URL"].endswith("/v1"), name
+
+
+def test_proxy_reaps_its_healthcheck_children():
+    """busybox wget (the proxy's healthcheck) forks ssl_client for https; Caddy as PID 1 never
+    reaps it, so without an init every check leaks a process until pids_limit is reached."""
+    for mode in ("plain", "keycloak"):
+        assert config(mode)["services"]["ollama-proxy"].get("init") is True, mode

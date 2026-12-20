@@ -52,8 +52,9 @@ differently. That's the randomness from [Step 2.1](02-language-model.md#step-21-
 
 <details><summary>Answer</summary>
 
-Nowhere. The model only returns `tool_calls` (a name and arguments). The loop runs
-`mcp.call_tool(...)` and appends the result as a message with role `tool`.
+Nowhere. The model only returns `tool_calls` (an ID, a name and arguments as a JSON string). The
+loop parses the arguments, runs `mcp.call_tool(...)`, and appends the result as a message with
+role `tool` and the same `tool_call_id`, so the model knows which request it answers.
 </details>
 
 > **At work:** Every agent framework and platform has this loop inside. When an agent in production

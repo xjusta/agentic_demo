@@ -18,6 +18,7 @@ It changes nothing. If it says `All good` and something still fails, find the sy
 
 | Symptom | Cause and fix |
 |---|---|
+| `Missing environment variable LLM_BASE_URL`, or `make doctor` says your .env is older | the `.env` was copied before the switch to the OpenAI-compatible API: `make mode MODE=plain` (or `MODE=keycloak`) copies the current settings and keeps the old file as `.env.bak` |
 | `KeyError: 'CHAT_MODEL'` on a direct `uv run` | `.env` is not loaded: `set -a; source .env; set +a` |
 | Connection error to `127.0.0.1:8443` (the token request) | Keycloak is not up: `make up` |
 | 401 from the MCP server | `.env` is plain mode but the stack is secure, so no token is sent: `make mode` to check |
@@ -26,8 +27,9 @@ It changes nothing. If it says `All good` and something still fails, find the sy
 | `CERTIFICATE_VERIFY_FAILED: Missing Authority Key Identifier` | certificates from before the Python 3.14 move: `make up` re-issues them |
 | Model not found | `make pull-models` |
 | 401 from the Ollama proxy (port 11435) | no or wrong Ollama key: `.env` needs `OLLAMA_API_KEY_FILE=secrets/ollama_api_key` (copy it from `.env.example`), then `make secrets` and `make up` |
-| 403 from the Ollama proxy | the call is not on its allowlist (model management such as pull or delete is blocked on purpose; `make pull-models` uses its own container). A new endpoint: add it to both Caddyfiles in `src/ollama/` |
+| 403 from the Ollama proxy | the call is not on its allowlist: only the OpenAI-compatible `/v1/chat/completions`, `/v1/embeddings`, `/v1/models`, plus `/api/tags` and `/api/version`. Ollama's own `/api/chat` and model management (pull, delete, ...) are blocked on purpose; `make pull-models` uses its own container. A new endpoint: add it to both Caddyfiles in `src/ollama/` |
 | `NOT PINNED` or `CHANGED` after `make pull-models` | a new model, or the tag now points to other weights: review, then `make pin-models` |
+| `ollama-proxy` turns `unhealthy` about 20 minutes after a start, in secure mode | a checkout from before `init: true` was added to the proxy: its https healthcheck left a zombie process every 5 s until the process limit was full. `git pull`, then `make up` |
 | Ollama restarts or is killed while answering | it hit its memory limit: raise `OLLAMA_MEM_LIMIT` in `.env`, then `make up` |
 | `search_runbooks` returns nothing | `make ingest` |
 | Image build fails with `No interpreter found for Python 3.x.y` | `.python-version` and the base image disagree: see [commands: configuration](commands.md#configuration), "Python" |
