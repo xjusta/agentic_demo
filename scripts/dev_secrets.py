@@ -83,7 +83,7 @@ def pem_key(key) -> bytes:
 
 def make_ca():
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "agentic-ai-local dev CA")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "agentic-demo dev CA")])
     now = dt.datetime.now(dt.UTC)
     cert = (
         x509.CertificateBuilder()

@@ -1,5 +1,5 @@
 [project]
-name = "agentic-ai-local"
+name = "agentic-demo"
 version = "0.1.0"
 description = "Incident-triage agent teaching LangGraph, fully local (Ollama + Qdrant + MCP)"
 requires-python = ">=3.14"

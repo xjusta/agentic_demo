@@ -1,4 +1,4 @@
-# agentic-ai-local
+# agentic-demo
 
 A hands-on course in agentic AI for DevOps engineers. You build an incident-triage assistant
 that answers questions like *"deploy-web failed. Which stage, and how do I roll back?"*, and you
