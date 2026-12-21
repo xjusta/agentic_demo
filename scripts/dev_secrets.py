@@ -34,6 +34,7 @@ import sys
 from pathlib import Path
 
 from cryptography import x509
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
@@ -46,18 +47,23 @@ SERVICES = {
     "mcp-server": ["mcp-server"],
     "vector-db": ["vector-db"],
     "ollama-proxy": ["ollama-proxy"],
-    "keycloak": ["keycloak"],      # Keycloak, the token issuer
+    "keycloak": ["keycloak"],  # Keycloak, the token issuer
 }
 LOOPBACK = ["localhost", "127.0.0.1"]
-RANDOM_SECRETS = ["qdrant_api_key", "ollama_api_key", "keycloak_client_secret", "keycloak_test_client_secret",
-                  "keycloak_admin_password"]
+RANDOM_SECRETS = [
+    "qdrant_api_key",
+    "ollama_api_key",
+    "keycloak_client_secret",
+    "keycloak_test_client_secret",
+    "keycloak_admin_password",
+]
 # Left over from earlier versions of this repo; nothing uses them any more.
 OBSOLETE = ["jwt_private.pem", "jwt_public.pem", "mcp_token", "ollama-tls.crt", "ollama-tls.key"]
 
 CA_DAYS = 365
 CERT_DAYS = 90
-RENEW_BEFORE = dt.timedelta(days=30)   # re-issue a certificate when less than this is left
-RESTART_MARKER = ".restart-needed"     # read by `make up`
+RENEW_BEFORE = dt.timedelta(days=30)  # re-issue a certificate when less than this is left
+RESTART_MARKER = ".restart-needed"  # read by `make up`
 
 
 def write(name: str, data: bytes, mode: int = 0o644) -> None:
@@ -70,25 +76,41 @@ def write(name: str, data: bytes, mode: int = 0o644) -> None:
 
 
 def pem_key(key) -> bytes:
-    return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                             serialization.NoEncryption())
+    return key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 def make_ca():
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "agentic-ai-local dev CA")])
     now = dt.datetime.now(dt.UTC)
-    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
-            .public_key(key.public_key()).serial_number(x509.random_serial_number())
-            .not_valid_before(now).not_valid_after(now + dt.timedelta(days=CA_DAYS))
-            .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-            .add_extension(x509.KeyUsage(digital_signature=True, key_cert_sign=True, crl_sign=True,
-                                         content_commitment=False, key_encipherment=False,
-                                         data_encipherment=False, key_agreement=False,
-                                         encipher_only=False, decipher_only=False), critical=True)
-            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),
-                           critical=False)
-            .sign(key, hashes.SHA256()))
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now)
+        .not_valid_after(now + dt.timedelta(days=CA_DAYS))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                key_cert_sign=True,
+                crl_sign=True,
+                content_commitment=False,
+                key_encipherment=False,
+                data_encipherment=False,
+                key_agreement=False,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+        .sign(key, hashes.SHA256())
+    )
     write("ca.key", pem_key(key), mode=0o600)
     write("ca.crt", cert.public_bytes(serialization.Encoding.PEM))
     return key, cert
@@ -96,24 +118,31 @@ def make_ca():
 
 def make_server_cert(service: str, names: list[str], ca_key, ca_cert) -> None:
     key = ec.generate_private_key(ec.SECP256R1())
-    sans = [x509.IPAddress(ipaddress.ip_address(n)) if n[0].isdigit() else x509.DNSName(n)
-            for n in names + LOOPBACK]
+    sans = [
+        x509.IPAddress(ipaddress.ip_address(n)) if n[0].isdigit() else x509.DNSName(n)
+        for n in names + LOOPBACK
+    ]
     now = dt.datetime.now(dt.UTC)
-    cert = (x509.CertificateBuilder()
-            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, service)]))
-            .issuer_name(ca_cert.subject).public_key(key.public_key())
-            .serial_number(x509.random_serial_number())
-            .not_valid_before(now).not_valid_after(now + dt.timedelta(days=CERT_DAYS))
-            .add_extension(x509.SubjectAlternativeName(sans), critical=False)
-            .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]),
-                           critical=False)
-            # Key identifiers: Python 3.13+ verifies with VERIFY_X509_STRICT, which rejects a
-            # certificate without an Authority Key Identifier.
-            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),
-                           critical=False)
-            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
-                           critical=False)
-            .sign(ca_key, hashes.SHA256()))
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, service)]))
+        .issuer_name(ca_cert.subject)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now)
+        .not_valid_after(now + dt.timedelta(days=CERT_DAYS))
+        .add_extension(x509.SubjectAlternativeName(sans), critical=False)
+        .add_extension(
+            x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]), critical=False
+        )
+        # Key identifiers: Python 3.13+ verifies with VERIFY_X509_STRICT, which rejects a
+        # certificate without an Authority Key Identifier.
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+        .add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False
+        )
+        .sign(ca_key, hashes.SHA256())
+    )
     write(f"{service}.key", pem_key(key))
     write(f"{service}.crt", cert.public_bytes(serialization.Encoding.PEM))
 
@@ -153,21 +182,27 @@ def signed_by(name: str, ca_cert: x509.Certificate) -> bool:
     try:
         load_cert(name).verify_directly_issued_by(ca_cert)
         return True
-    except Exception:
+    # Another CA: InvalidSignature (same name, other key) or ValueError (other issuer name).
+    # A corrupted file: ValueError. A key type the check doesn't support: TypeError.
+    except (InvalidSignature, ValueError, TypeError):
         return False
 
 
 def make_all(rotate: bool = False) -> None:
     OUT.mkdir(mode=0o700, exist_ok=True)
     created: list[str] = []
-    replaced: list[str] = []   # existing files that were overwritten: running services are stale
+    replaced: list[str] = []  # existing files that were overwritten: running services are stale
 
     def note(label: str, existed: bool) -> None:
         (replaced if existed else created).append(label)
 
     if rotate:
-        for name in ["ca.crt", "ca.key", *RANDOM_SECRETS,
-                     *[f"{s}.{ext}" for s in SERVICES for ext in ("crt", "key")]]:
+        for name in [
+            "ca.crt",
+            "ca.key",
+            *RANDOM_SECRETS,
+            *[f"{s}.{ext}" for s in SERVICES for ext in ("crt", "key")],
+        ]:
             if (OUT / name).exists():
                 replaced.append(name)
                 (OUT / name).unlink()
@@ -186,15 +221,19 @@ def make_all(rotate: bool = False) -> None:
         ca_key, ca_cert = make_ca()
     else:
         ca_key, ca_cert = load_ca()
-        (OUT / "ca.key").chmod(0o600)   # older versions made it 0644; no container needs it
+        (OUT / "ca.key").chmod(0o600)  # older versions made it 0644; no container needs it
 
     # Service certificates: a new CA re-issues all of them; otherwise only missing, expiring or
     # foreign-signed ones.
     for service, names in SERVICES.items():
         crt, key = f"{service}.crt", f"{service}.key"
-        stale = (new_ca or needs_renewal(crt) or not (OUT / key).exists()
-                 or not signed_by(crt, ca_cert)
-                 or not has_key_ids(crt, x509.AuthorityKeyIdentifier))
+        stale = (
+            new_ca
+            or needs_renewal(crt)
+            or not (OUT / key).exists()
+            or not signed_by(crt, ca_cert)
+            or not has_key_ids(crt, x509.AuthorityKeyIdentifier)
+        )
         if stale:
             existed = (OUT / crt).exists()
             make_server_cert(service, names, ca_key, ca_cert)
@@ -227,13 +266,16 @@ def status() -> int:
     due = False
     for name in ["ca.crt", *[f"{s}.crt" for s in SERVICES]]:
         if not (OUT / name).exists():
-            print(f"{name:<20} MISSING"); due = True
+            print(f"{name:<20} MISSING")
+            due = True
             continue
         left = days_left(name)
         flag = "RENEW" if needs_renewal(name) else "ok"
         due |= flag == "RENEW"
-        print(f"{name:<20} expires {load_cert(name).not_valid_after_utc:%Y-%m-%d}  "
-              f"({left:5.0f} days left)  {flag}")
+        print(
+            f"{name:<20} expires {load_cert(name).not_valid_after_utc:%Y-%m-%d}  "
+            f"({left:5.0f} days left)  {flag}"
+        )
     return 1 if due else 0
 
 

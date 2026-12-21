@@ -1,6 +1,6 @@
 """The two tools of the incident-triage demo. Pure Python: no MCP, no LLM, no framework.
 
-The MCP server (step 4) wraps these functions; the agents never import them directly.
+The MCP server (src/mcp_server/, course Part 5) wraps these functions; the agents never import them directly.
 Keeping them plain means they are easy to test and reusable outside this demo.
 """
 

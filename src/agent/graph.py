@@ -24,9 +24,9 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.types import Command, interrupt
 
-from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
 import llm  # how to reach the model (OpenAI-compatible API): src/llm.py
-from security import mcp_client  # connection settings only (TLS, token): docs/deep-dives/security.md
+from agent.loop import MAX_ITERATIONS, SYSTEM_PROMPT  # same prompt and limit: a fair comparison
+from security import mcp_client  # TLS and token settings: docs/deep-dives/security.md
 
 
 def build_graph(tools: list, human_approval: bool = False):
@@ -39,8 +39,8 @@ def build_graph(tools: list, human_approval: bool = False):
     # the tools into the OpenAI tool format (loop.py: the `tools = [...]` list).
     llm_with_tools = llm.chat_model().bind_tools(tools)
 
-    # NODE 1: call the model. Replaces: `reply = (await llm.chat(...)).message` and
-    # `messages.append(reply)`. We return only the new message; MessagesState appends it.
+    # NODE 1: call the model. Replaces: `client.chat.completions.create(...)` and
+    # `messages.append(...)` in loop.py. We return only the new message; MessagesState appends it.
     async def call_model(state: MessagesState) -> dict:
         reply = await llm_with_tools.ainvoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
         return {"messages": [reply]}
@@ -61,8 +61,13 @@ def build_graph(tools: list, human_approval: bool = False):
         if interrupt([{"name": c["name"], "args": c["args"]} for c in calls]):
             return Command(goto="tools")
         # Rejected: every tool call needs an answer message, so tell the model it was denied.
-        denied = [ToolMessage("Rejected by the user. Do not retry; answer without this tool.",
-                              tool_call_id=c["id"]) for c in calls]
+        denied = [
+            ToolMessage(
+                "Rejected by the user. Do not retry; answer without this tool.",
+                tool_call_id=c["id"],
+            )
+            for c in calls
+        ]
         return Command(goto="model", update={"messages": denied})
 
     # NODE 2: run the requested tools. Replaces the whole `for call in reply.tool_calls:` block
@@ -73,18 +78,17 @@ def build_graph(tools: list, human_approval: bool = False):
     graph = StateGraph(MessagesState)
     graph.add_node("model", call_model)
     graph.add_node("tools", run_tools)
-    graph.add_edge(START, "model")                         # start by asking the model
+    graph.add_edge(START, "model")  # start by asking the model
     graph.add_conditional_edges("model", route_after_model)  # tool call? -> tools, else END
-    graph.add_edge("tools", "model")                       # replaces `for ...:` going round again
+    graph.add_edge("tools", "model")  # replaces `for ...:` going round again
     if not human_approval:
         return graph.compile()
-    graph.add_node("approve", approve)                     # routes itself via Command(goto=...)
+    graph.add_node("approve", approve)  # routes itself via Command(goto=...)
     # In-memory checkpointer: pause/resume works within this process; state is lost on exit.
     return graph.compile(checkpointer=InMemorySaver())
 
 
-async def run_agent(question: str,
-                    ask_human: Callable[[list[dict]], bool] | None = None) -> dict:
+async def run_agent(question: str, ask_human: Callable[[list[dict]], bool] | None = None) -> dict:
     """Answer one question. Returns {"answer": str, "tools_called": [tool names]}.
 
     Pass ask_human(tool_calls) -> bool to require approval before tools run (evals do not).
@@ -97,15 +101,19 @@ async def run_agent(question: str,
             # so allow that many graph steps per iteration (plus one for the final answer).
             steps_per_loop = 3 if ask_human else 2
             # thread_id names this conversation in the checkpointer; resuming needs the same id.
-            config = {"recursion_limit": steps_per_loop * MAX_ITERATIONS + 1,
-                      "configurable": {"thread_id": "triage"}}
+            config = {
+                "recursion_limit": steps_per_loop * MAX_ITERATIONS + 1,
+                "configurable": {"thread_id": "triage"},
+            }
             final = await agent.ainvoke({"messages": [HumanMessage(question)]}, config=config)
             while ask_human and final.get("__interrupt__"):  # paused: ask, then resume
                 approved = ask_human(final["__interrupt__"][0].value)
                 final = await agent.ainvoke(Command(resume=approved), config=config)
         except GraphRecursionError:
-            return {"answer": "(stopped: reached the iteration limit without a final answer)",
-                    "tools_called": []}
+            return {
+                "answer": "(stopped: reached the iteration limit without a final answer)",
+                "tools_called": [],
+            }
 
     messages = final["messages"]
     tools_called = [c["name"] for m in messages if isinstance(m, AIMessage) for c in m.tool_calls]
@@ -122,6 +130,8 @@ if __name__ == "__main__":
 
     args = sys.argv[1:]
     approve_tools = "--approve" in args  # stretch demo: ask before every tool call
-    question = " ".join(a for a in args if a != "--approve") or "Why did the build-api pipeline fail?"
+    question = (
+        " ".join(a for a in args if a != "--approve") or "Why did the build-api pipeline fail?"
+    )
     result = asyncio.run(run_agent(question, ask if approve_tools else None))
     print(f"tools: {result['tools_called']}\n\n{result['answer']}")

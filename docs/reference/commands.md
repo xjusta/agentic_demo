@@ -159,6 +159,7 @@ section 9). Results vary between runs, so run each agent more than once.
 
 ```
 uv run pytest              # unit tests; the 7 live Keycloak tests skip unless Keycloak is running
+make lint                  # ruff: lint and format check (fix: uv run ruff check --fix . && uv run ruff format .)
 make check-config          # compose config for every mode and GPU setting, Dockerfile lint
 make secret-scan           # gitleaks over the whole git history
 make hooks                 # once per clone: turns on the hooks in .pre-commit-config.yaml, so a
@@ -176,6 +177,7 @@ every push and pull request. Accepted scan findings, with reasons and a review d
 
 | Target | What it does | Switches |
 |---|---|---|
+| `make` or `make help` | lists the targets; a bare `make` never starts anything | |
 | `make start` | everything: mode, services, models, data | `MODE`, `GPU` |
 | `make doctor` | checks the setup in course order and prints the next fix; changes nothing | |
 | `make mode` | shows the mode; with `MODE=`, switches to it | `MODE`, `GPU` |
@@ -192,6 +194,7 @@ every push and pull request. Accepted scan findings, with reasons and a review d
 | `make secrets` | creates missing secrets, renews certificates expiring within 30 days | |
 | `make secrets-status` | shows when each certificate expires (exit 1 if one needs renewal) | |
 | `make secrets-rotate` | replaces every secret and certificate, recreates the running containers | |
+| `make lint` | lint and format check of the Python code (ruff) | |
 | `make check-config` | validates Compose files for every mode and GPU setting, lints Dockerfiles | |
 | `make secret-scan` | scans the git history for secrets | |
 | `make hooks` | once per clone: `pre-commit install`, which turns on the hooks in `.pre-commit-config.yaml` (a secret scan of every commit) | |
@@ -290,6 +293,7 @@ containers are recreated to load them. If the stack was left down for months, ju
 | `src/rag/` | ingest and retrieval, the prompt-injection tripwire |
 | `src/mcp_server/` | the MCP server |
 | `src/agent/` | the three agents |
+| `src/llm.py` | how every part reaches the model: URL, key, temperature (OpenAI-compatible API) |
 | `src/security.py` | TLS and token settings for the clients |
 | `src/keycloak/`, `src/ollama/` | image builds (Keycloak, Ollama and its Caddy proxy) |
 | `scripts/` | local secrets, the model check, `make doctor` |
@@ -299,6 +303,8 @@ containers are recreated to load them. If the stack was left down for months, ju
 | `docs/course/` | the course, numbered parts 00 to 14 |
 | `docs/deep-dives/` | design, security and production details behind the parts |
 | `docs/reference/` | this page, troubleshooting, glossary, tech stack |
-| `.pre-commit-config.yaml`, `.github/workflows/` | git hooks (secret scan before each commit), CI |
+| `.pre-commit-config.yaml`, `.github/workflows/` | git hooks (secret scan and ruff before each commit), CI |
+| `.github/CODEOWNERS` | who must approve a pull request |
+| `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md` | the map, what's next, how to contribute, how to report a vulnerability |
 | `deploy/` | empty placeholder for future Kubernetes manifests |
 | `models.lock` | pinned model digests |

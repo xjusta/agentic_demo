@@ -30,9 +30,11 @@ DEFAULT_TEMPERATURE = 0.8
 def base_url() -> str:
     url = os.environ.get("LLM_BASE_URL")
     if not url:
-        raise RuntimeError("Missing environment variable LLM_BASE_URL. Your .env may be older than "
-                           "the switch to the OpenAI-compatible API: run `make mode MODE=plain` (or "
-                           "MODE=keycloak) to copy the current settings; `make doctor` checks it.")
+        raise RuntimeError(
+            "Missing environment variable LLM_BASE_URL. Your .env may be older than "
+            "the switch to the OpenAI-compatible API: run `make mode MODE=plain` (or "
+            "MODE=keycloak) to copy the current settings; `make doctor` checks it."
+        )
     return url
 
 
@@ -48,19 +50,30 @@ def temperature() -> float:
 
 def async_client() -> AsyncOpenAI:
     """For the loop agent: the plain `openai` client, nothing in between."""
-    return AsyncOpenAI(base_url=base_url(), api_key=api_key(),
-                       http_client=httpx2.AsyncClient(verify=tls_verify(), timeout=120))
+    return AsyncOpenAI(
+        base_url=base_url(),
+        api_key=api_key(),
+        http_client=httpx2.AsyncClient(verify=tls_verify(), timeout=120),
+    )
 
 
 def sync_client() -> OpenAI:
     """For RAG: embeddings are computed in plain, synchronous code."""
-    return OpenAI(base_url=base_url(), api_key=api_key(),
-                  http_client=httpx2.Client(verify=tls_verify(), timeout=120))
+    return OpenAI(
+        base_url=base_url(),
+        api_key=api_key(),
+        http_client=httpx2.Client(verify=tls_verify(), timeout=120),
+    )
 
 
 def chat_model() -> ChatOpenAI:
     """For the LangGraph agents: LangChain's wrapper around the same API and settings."""
-    return ChatOpenAI(model=os.environ["CHAT_MODEL"], base_url=base_url(), api_key=api_key(),
-                      temperature=temperature(), use_responses_api=False,  # chat completions only
-                      http_client=httpx2.Client(verify=tls_verify(), timeout=120),
-                      http_async_client=httpx2.AsyncClient(verify=tls_verify(), timeout=120))
+    return ChatOpenAI(
+        model=os.environ["CHAT_MODEL"],
+        base_url=base_url(),
+        api_key=api_key(),
+        temperature=temperature(),
+        use_responses_api=False,  # chat completions only
+        http_client=httpx2.Client(verify=tls_verify(), timeout=120),
+        http_async_client=httpx2.AsyncClient(verify=tls_verify(), timeout=120),
+    )

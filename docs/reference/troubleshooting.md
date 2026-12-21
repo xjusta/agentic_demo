@@ -33,6 +33,7 @@ It changes nothing. If it says `All good` and something still fails, find the sy
 | Ollama restarts or is killed while answering | it hit its memory limit: raise `OLLAMA_MEM_LIMIT` in `.env`, then `make up` |
 | `search_runbooks` returns nothing | `make ingest` |
 | A commit is refused with `gitleaks ... Failed` | the hook found something that looks like a secret; it prints the file and line. A real secret: remove it, keep it in `secrets/` (git ignores it). A fake one in a test: add a `gitleaks:allow` comment on that line, with a reason, and stage it again |
+| A commit is refused with `ruff ... Failed` and `files were modified by this hook` | ruff fixed or reformatted the Python you staged. Look at the change (`git diff`), `git add` it, and commit again. A finding it can't fix prints the file and line: fix it by hand |
 | A commit fails with `Cannot connect to the Docker daemon` | the commit hook runs gitleaks in Docker: start Docker. Only if you must commit now: `git commit -n` (CI still scans on push) |
 | `make hooks` says ``Cowardly refusing to install hooks with `core.hooksPath` set`` | another tool set `core.hooksPath`: `git config --unset core.hooksPath` (check `git config --show-origin core.hooksPath` first), then `make hooks` |
 | `git commit` says `` `pre-commit` not found `` | `.venv` is missing or was rebuilt elsewhere: `uv sync`, then `make hooks` |

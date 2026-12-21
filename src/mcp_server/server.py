@@ -22,7 +22,7 @@ from tools import get_pipeline_status, search_runbooks
 
 log = logging.getLogger("mcp_server")
 
-# Every tool here only reads. MCP clients see this hint; tests/test_mcp_server.py fails if a tool
+# Every tool here only reads. MCP clients see this hint; tests/test_security.py fails if a tool
 # without it is added, because a tool that changes something must go through the approval gate.
 READ_ONLY = {"readOnlyHint": True}
 
@@ -49,9 +49,11 @@ def auth_from_env() -> AuthProvider | None:
     return JWTVerifier(
         jwks_uri=jwks_uri,
         http_client=httpx2.AsyncClient(verify=tls_verify(), timeout=10),
-        issuer=os.environ["MCP_JWT_ISSUER"],      # KeyError on purpose: fail closed, not open
+        issuer=os.environ["MCP_JWT_ISSUER"],  # KeyError on purpose: fail closed, not open
         audience=os.environ["MCP_JWT_AUDIENCE"],
     )
+
+
 # ------------------------------------------------------------------------------------------
 
 

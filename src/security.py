@@ -72,20 +72,30 @@ class ClientCredentialsAuth(httpx2.Auth):
     different address on the host than in a container, so the endpoint is configured directly.
     """
 
-    def __init__(self, token_url: str, client_id: str, client_secret: str,
-                 verify: ssl.SSLContext | bool = True) -> None:
-        self.token_url, self.client_id, self._secret, self.verify = (
-            token_url, client_id, client_secret, verify)
+    def __init__(
+        self,
+        token_url: str,
+        client_id: str,
+        client_secret: str,
+        verify: ssl.SSLContext | bool = True,
+    ) -> None:
+        self.token_url = token_url
+        self.client_id = client_id
+        self._secret = client_secret
+        self.verify = verify
         self._token: str | None = None
-        self._refresh_at = 0.0          # time.monotonic() after which we fetch a new token
-        self._lock = asyncio.Lock()     # concurrent requests share one fetch, not one each
+        self._refresh_at = 0.0  # time.monotonic() after which we fetch a new token
+        self._lock = asyncio.Lock()  # concurrent requests share one fetch, not one each
 
     async def request_token(self) -> dict:
         """POST to the token endpoint. Returns {access_token, expires_in, ...}."""
         async with httpx2.AsyncClient(verify=self.verify, timeout=10) as http:
-            response = await http.post(self.token_url, data={"grant_type": "client_credentials"},
-                                       auth=(self.client_id, self._secret))
-        response.raise_for_status()     # 401 here: wrong client secret, or the client is disabled
+            response = await http.post(
+                self.token_url,
+                data={"grant_type": "client_credentials"},
+                auth=(self.client_id, self._secret),
+            )
+        response.raise_for_status()  # 401 here: wrong client secret, or the client is disabled
         return response.json()
 
     async def token(self, force: bool = False) -> str:
@@ -98,8 +108,9 @@ class ClientCredentialsAuth(httpx2.Auth):
                 self._refresh_at = time.monotonic() + 0.8 * int(answer["expires_in"])
             return self._token
 
-    async def async_auth_flow(self, request: httpx2.Request
-                              ) -> AsyncGenerator[httpx2.Request, httpx2.Response]:
+    async def async_auth_flow(
+        self, request: httpx2.Request
+    ) -> AsyncGenerator[httpx2.Request, httpx2.Response]:
         request.headers["Authorization"] = f"Bearer {await self.token()}"
         response = yield request
         if response.status_code == 401:  # e.g. the server's clock disagrees: one retry, fresh token
@@ -116,8 +127,9 @@ def mcp_auth() -> httpx2.Auth | None:
     if not os.environ.get("MCP_TOKEN_URL"):
         return None
     secret = Path(os.environ["MCP_CLIENT_SECRET_FILE"]).read_text().strip()  # KeyError: fail closed
-    return ClientCredentialsAuth(os.environ["MCP_TOKEN_URL"], os.environ["MCP_CLIENT_ID"],
-                                 secret, verify=tls_verify())
+    return ClientCredentialsAuth(
+        os.environ["MCP_TOKEN_URL"], os.environ["MCP_CLIENT_ID"], secret, verify=tls_verify()
+    )
 
 
 def mcp_client() -> Client:
@@ -131,14 +143,18 @@ def mcp_client() -> Client:
 # that prints a request, a debug line with a header, a library logging a URL with a key in it.
 # Each pattern keeps its `keep` group (the label) and replaces the rest with [REDACTED].
 REDACT_PATTERNS = [
-    re.compile(r"(?P<keep>)eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}"),                 # JWTs
-    re.compile(r"(?i)(?P<keep>\b(?:bearer|basic)\s+)[\w.~+/=-]{8,}"),            # Authorization
-    re.compile(r"(?i)(?P<keep>\b(?:api[-_]?key|client_secret|password|secret|token)"
-               r"[\"']?\s*[:=]\s*[\"']?)[^\s\"',&}]{6,}"),                         # key=value
-    re.compile(r"(?P<keep>)-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+?"
-               r"-----END [A-Z ]*PRIVATE KEY-----"),                                # PEM keys
+    re.compile(r"(?P<keep>)eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}"),  # JWTs
+    re.compile(r"(?i)(?P<keep>\b(?:bearer|basic)\s+)[\w.~+/=-]{8,}"),  # Authorization
+    re.compile(
+        r"(?i)(?P<keep>\b(?:api[-_]?key|client_secret|password|secret|token)"
+        r"[\"']?\s*[:=]\s*[\"']?)[^\s\"',&}]{6,}"
+    ),  # key=value
+    re.compile(
+        r"(?P<keep>)-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+?"
+        r"-----END [A-Z ]*PRIVATE KEY-----"
+    ),  # PEM keys
 ]
-_secret_values: set[str] = set()   # contents of the *_FILE secrets this process can read
+_secret_values: set[str] = set()  # contents of the *_FILE secrets this process can read
 _installed = False
 
 
@@ -161,7 +177,12 @@ def install_log_redaction() -> None:
     global _installed
     _secret_values.clear()
     for var, path in os.environ.items():
-        if var.endswith("_FILE") and path and Path(path).is_file() and Path(path).stat().st_size < 8192:
+        if (
+            var.endswith("_FILE")
+            and path
+            and Path(path).is_file()
+            and Path(path).stat().st_size < 8192
+        ):
             value = Path(path).read_text(errors="ignore").strip()
             if len(value) >= 12 and not value.startswith("-----BEGIN CERTIFICATE"):
                 _secret_values.add(value)
@@ -173,7 +194,7 @@ def install_log_redaction() -> None:
         record = make_record(*args, **kwargs)
         try:
             message = record.getMessage()
-        except Exception:      # a broken format string: leave it to logging to report
+        except Exception:  # noqa: BLE001 - a broken format string: logging reports it, never crash here
             return record
         clean = redact(message)
         if clean != message:

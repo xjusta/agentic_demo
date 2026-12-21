@@ -1,0 +1,4 @@
+# Who must approve a pull request (with "Require review from Code Owners" on in the main
+# branch ruleset). One owner for everything for now; add teammates per folder as they join,
+# for example:  /docs/course/  @xjusta @a-teammate
+* @xjusta

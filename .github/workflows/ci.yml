@@ -1,4 +1,4 @@
-# Runs on every push and pull request: tests, config validation, secret scan, CVE scan.
+# Runs on every push and pull request: tests, lint, config validation, secret scan, CVE scan.
 # Each step is a make target you can run locally first. Third-party actions are pinned by commit
 # SHA (tags can be moved; see docs/deep-dives/security.md, "Why not Trivy"), and the job gets read-only access.
 name: ci
@@ -22,6 +22,8 @@ jobs:
         run: pipx install uv==0.13.16
       - name: "Tests (the live Keycloak tests skip, no stack here)"
         run: uv sync --frozen && uv run pytest
+      - name: Lint and format check (ruff)
+        run: make lint
       - name: Compose config for every mode, and Dockerfile lint
         run: make check-config
       - name: Secret scan of the git history

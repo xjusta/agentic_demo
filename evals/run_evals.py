@@ -17,14 +17,18 @@ from pathlib import Path
 
 async def main(agent_name: str) -> int:
     run_agent = importlib.import_module(f"agent.{agent_name}").run_agent
-    questions = [json.loads(l) for l in Path(__file__).with_name("questions.jsonl").read_text().splitlines() if l.strip()]
+    questions = [
+        json.loads(l)
+        for l in Path(__file__).with_name("questions.jsonl").read_text().splitlines()
+        if l.strip()
+    ]
 
     passed = 0
     for q in questions:
         start = time.perf_counter()
         try:
             out = await run_agent(q["question"])
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one broken question must not stop the run
             out = {"answer": f"ERROR: {exc!r}", "tools_called": []}
         seconds = time.perf_counter() - start
 

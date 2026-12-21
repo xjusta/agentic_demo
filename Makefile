@@ -19,7 +19,7 @@ export OLLAMA_RUNTIME := $(if $(filter true,$(GPU)),nvidia,runc)
 CHECK_GPU = $(if $(filter-out true false,$(GPU)),$(error GPU must be true or false, not '$(GPU)'))
 SET_GPU = { grep -q '^GPU=' .env && sed -i 's/^GPU=.*/GPU=$(GPU)/' .env || echo 'GPU=$(GPU)' >> .env; }
 
-.PHONY: start doctor up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean reset secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
+.PHONY: help start doctor up down mode gpu-check pull-models pin-models ingest mcp run run-container eval clean reset lint secrets secrets-status secrets-rotate sbom scan secret-scan hooks check-config
 
 # Security modes (docs/deep-dives/security.md, "Which mode when"): MODE=keycloak|plain, for `make start` / `make mode`
 MODE_FILE_keycloak := .env.example
@@ -51,6 +51,11 @@ SCAN_FAIL_ON ?= critical
 # linting (`make check-config`). zricethezav/gitleaks:v8.30.1, hadolint/hadolint:v2.15.1
 GITLEAKS ?= zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 HADOLINT ?= hadolint/hadolint@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+
+# A bare `make` lists the targets; it never starts anything by surprise.
+.DEFAULT_GOAL := help
+help:          ## list the targets (what a bare `make` does)
+	@grep -E '^[a-z-]+:.*## ' Makefile | sed 's/:[^#]*## /\t/' | awk -F'\t' '{printf "  %-15s %s\n", $$1, $$2}'
 
 start:         ## everything, end to end: mode, services, models, data. make start [MODE=keycloak|plain] [GPU=true|false]
 	$(CHECK_MODE)
@@ -198,6 +203,10 @@ hooks:         ## once per clone: turn on the git hooks in .pre-commit-config.ya
 	@if [ "$$(git config --get core.hooksPath)" = ".githooks" ]; then git config --unset core.hooksPath; fi
 	uv run pre-commit install
 	@echo "Hooks on: every git commit now runs .pre-commit-config.yaml (skip once: git commit -n)"
+
+lint:          ## lint and format check of all Python code (ruff, the version in uv.lock); fix with: uv run ruff check --fix . && uv run ruff format .
+	uv run --frozen ruff check .
+	uv run --frozen ruff format --check .
 
 check-config:  ## validate the compose config for every mode and GPU setting, and lint the Dockerfiles
 	@for files in compose.yaml compose.yaml:compose.secure.yaml; do for runtime in runc nvidia; do \

@@ -33,12 +33,14 @@ QUERY_PREFIX = "search_query: "
 def embed(texts: list[str], prefix: str) -> list[list[float]]:
     """Turn texts into vectors with the embedding model, over the OpenAI-compatible API
     (`/v1/embeddings`, the same server as the chat model; src/llm.py)."""
-    response = llm.sync_client().embeddings.create(model=env("EMBED_MODEL"),
-                                                   input=[prefix + t for t in texts])
+    response = llm.sync_client().embeddings.create(
+        model=env("EMBED_MODEL"), input=[prefix + t for t in texts]
+    )
     return [item.embedding for item in response.data]
 
 
 def qdrant() -> QdrantClient:
     """Connect to Qdrant. In secure mode the URL is https and an API key is required."""
-    return QdrantClient(url=env("VECTOR_DB_URL"), api_key=read_secret("QDRANT_API_KEY_FILE"),
-                        verify=tls_verify())
+    return QdrantClient(
+        url=env("VECTOR_DB_URL"), api_key=read_secret("QDRANT_API_KEY_FILE"), verify=tls_verify()
+    )
