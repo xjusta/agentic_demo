@@ -112,7 +112,11 @@ The wording varies from run to run. A warning that mentions `LangChainBetaWarnin
 
 **What happened:** an **agent** read your question, decided it needed the pipeline's status,
 called a tool to get it, and wrote an answer from the result. The rest of this guide takes that
-one sentence apart. The pipelines are mock data. These five exist:
+one sentence apart. The agent itself isn't one of the four containers: `make run` starts it on
+your machine, as a Python process in `.venv`, and it reaches the containers through their
+`127.0.0.1` ports. [Part 8](08-langgraph.md) runs the same code in a container too.
+
+The pipelines are mock data. These five exist:
 
 | Pipeline | Status | Failed stage |
 |---|---|---|

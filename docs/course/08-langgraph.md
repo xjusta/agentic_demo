@@ -104,6 +104,11 @@ measure comes from how they're built, or from chance.
 code you write and what you can add, such as the approval step that only `graph` has. The
 container runs the same code with the same settings from `.env`. That's how you'd ship an agent.
 
+Why the course runs agents on your machine anyway: you change the code and run it again in
+seconds, with no image to rebuild, and you can add a `print` or use a debugger. The containers are
+for the long-running services the agent calls. An agent that serves other people (a chat bot, a
+scheduled job) runs as a container on a server; `make run-container` is that setup on your laptop.
+
 **Using each agent, from now on.** Only `AGENT=` changes:
 
 | What | `loop` | `graph` | `prebuilt` |
