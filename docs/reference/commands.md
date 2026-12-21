@@ -172,7 +172,10 @@ make sbom && make scan     # SBOM per image to reports/, then a CVE scan (fails 
 ```
 
 None of these needs the stack running. CI (`.github/workflows/ci.yml`) runs the same commands on
-every pull request. Accepted scan findings, with reasons and a review date, are in
+every pull request. `make sbom`/`make scan` (the `supply-chain` job, about 8 minutes) run only
+when the PR changes an image input: `src/`, `evals/`, `compose*.yaml`, `pyproject.toml`, `uv.lock`,
+`.python-version`, `.dockerignore`, `.grype.yaml`, the `Makefile` or the workflow itself. Otherwise
+the job shows as skipped, which the required check counts as passed. Accepted scan findings, with reasons and a review date, are in
 `.grype.yaml` ([security](../deep-dives/security.md), section 5).
 
 ## Every `make` target
