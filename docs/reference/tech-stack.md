@@ -51,7 +51,7 @@ Also in this folder: [commands](commands.md), [troubleshooting](troubleshooting.
 
 | Software | What it is | What it does here | Where | At work |
 |---|---|---|---|---|
-| **Docker Engine** and **Docker Compose** | containers, and a file that starts several of them together | runs every service, on a network with no internet access | `compose.yaml`, `compose.secure.yaml`; [Part 0](../course/00-prerequisites.md), [Part 1](../course/01-setup.md) | Kubernetes (`deploy/` is its placeholder), Podman |
+| **Docker Engine** and **Docker Compose** | containers, and a file that starts several of them together | runs every service, on a network with no internet access | `compose.yaml`, `compose.secure.yaml`; [Part 0](../course/00-prerequisites.md), [Part 1](../course/01-setup.md) | Kubernetes, Podman |
 | **uv** 0.13.16 | a fast Python package and project manager | installs Python 3.14.11 and the exact libraries in `uv.lock`, locally and in the images | `pyproject.toml`, `uv.lock`; [Part 0](../course/00-prerequisites.md), [Part 1](../course/01-setup.md) | pip with a requirements file, Poetry |
 | **Python** 3.14.11 | the language of the agents, the MCP server and the scripts | | `.python-version` | |
 | **Make** | runs named commands from a `Makefile` | every step is a `make` target, so the course and CI run the same commands | `Makefile`; [commands](commands.md#every-make-target) | just, Taskfile, plain scripts |
