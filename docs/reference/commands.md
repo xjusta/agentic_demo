@@ -309,5 +309,4 @@ containers are recreated to load them. If the stack was left down for months, ju
 | `.pre-commit-config.yaml`, `.github/workflows/` | git hooks (secret scan and ruff before each commit), CI |
 | `.github/CODEOWNERS` | who must approve a pull request |
 | `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md` | the map, what's next, how to contribute, how to report a vulnerability |
-| `deploy/` | empty placeholder for future Kubernetes manifests |
 | `models.lock` | pinned model digests |

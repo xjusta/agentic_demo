@@ -113,7 +113,7 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
   backups of Qdrant.
 
 ### 5. Deployment and operations
-- Kubernetes manifests or Helm in `deploy/` (see [portability.md](portability.md)), autoscaling, GPU nodes, and a PVC for
+- Kubernetes manifests or Helm (see [portability.md](portability.md)), autoscaling, GPU nodes, and a PVC for
   models.
 - CI/CD: build, test, scan, sign, promote. Evals in CI and signed images in a registry are next
   on the [roadmap](../../ROADMAP.md) (items 1 and 4); promotion between environments is not.
@@ -154,8 +154,7 @@ are state in volumes, not code in an image. Further options, best first:
    release, and push them to a registry (scanned and signed, see section 1). A colleague then
    needs only `compose.yaml` and `.env`, with no source code or build step. Planned:
    [roadmap](../../ROADMAP.md), item 4.
-3. **Helm chart or Kubernetes manifests** for the same idea on a cluster (`deploy/` is the placeholder for
-   them).
+3. **Helm chart or Kubernetes manifests** for the same idea on a cluster.
 4. **Not recommended: everything in one container.** Ollama, Qdrant, the MCP server and the agent
    behind a process supervisor breaks the one-process-per-container rule (health checks,
    restarts and scaling per service), and baking models into the image makes it 3 GB or more and
