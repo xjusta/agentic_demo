@@ -4,6 +4,11 @@
 
 ## Use an NVIDIA GPU
 
+> **Optional, NVIDIA GPUs only.** This section needs an NVIDIA graphics card, its driver
+> (`nvidia-smi` works) and the NVIDIA Container Toolkit, on Linux or WSL2. AMD, Intel and Apple
+> GPUs are not supported. No NVIDIA GPU? Skip to [Try another model](#try-another-model):
+> the whole course works on the CPU, only more slowly.
+
 On a CPU an answer takes 2 to 15 seconds; with a GPU it is several times faster.
 
 **Do:** install the NVIDIA Container Toolkit first ([portability, "GPU"](../deep-dives/portability.md#gpu-a-switch-is-built-and-tested-on-one-machine)), then:

@@ -72,8 +72,9 @@ The first run takes 10 to 30 minutes, mostly downloading. Later runs take second
    It then checked them against `models.lock`, like checking a container image digest.
 4. `make ingest`: loaded the runbooks from `data/corpus/` into a database ([Part 4](04-rag.md)).
 
-`MODE=plain` picked the mode. The other switch, `GPU=true`, comes in [Part 12](12-gpu-and-other-models.md). All the details
-of `make start`: [reference: set up and start](../reference/commands.md#set-up-and-start).
+`MODE=plain` picked the mode. The other switch, `GPU=true`, is optional and for NVIDIA GPUs
+only; it comes in [Part 12](12-gpu-and-other-models.md). All the details of `make start`:
+[reference: set up and start](../reference/commands.md#set-up-and-start).
 
 ## Step 1.4: Look at what is running
 
