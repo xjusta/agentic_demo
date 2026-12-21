@@ -26,7 +26,17 @@ say `100% GPU`. Go back with `make start GPU=false`.
 2. `make pull-models`. It downloads the model, then reports it as `NOT PINNED`, because it isn't
    in `models.lock`, and `make` ends with `Error 1`. That's on purpose: a model is a dependency,
    and you review it before you trust it.
-3. `make pin-models` records it, then `make eval AGENT=loop` compares it with the default.
+3. Ask the question from [Part 1](01-setup.md) with the new model, then with the default one.
+   A variable on the command line wins over `.env` for that one run
+   ([Step 1.2](01-setup.md#step-12-meet-the-makefile)):
+   ```
+   make run Q="Why did build-api fail?"
+   make run CHAT_MODEL=llama3.2:3b Q="Why did build-api fail?"
+   ```
+   Compare the two: which tools each one called, whether it names the cause, and how long it
+   took.
+4. `make pin-models` records it, then `make eval AGENT=loop` scores it on all 8 questions.
+   Compare with the default's score from [Part 7](07-evals.md) (`loop: 7/8 passed`).
 
 A bigger model needs more disk and memory. `qwen3:8b` is about 5 GB on top of the 6 GB from
 [Part 0](00-prerequisites.md), and it may need more than the default `OLLAMA_MEM_LIMIT` (`8g`):
