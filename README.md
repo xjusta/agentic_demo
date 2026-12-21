@@ -118,3 +118,94 @@ LangSmith tracing is configured. Setup downloads images and models; normal use s
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Architecture
+
+Every piece, on the host and in Docker, and what talks to what, in which order, with which
+credential. Message by message, for both modes: [request flows](docs/deep-dives/request-flows.md).
+
+### Structure and request path (secure mode)
+
+```mermaid
+flowchart TB
+    %% ---------- host ----------
+    subgraph HOST["Host: Linux or WSL2 · every published port on 127.0.0.1"]
+        direction LR
+        YOU(["You: make start · make run · make eval"])
+        AGENT["Agent, native<br/>loop | graph | prebuilt<br/>src/agent · settings from .env"]
+        INGEST["make ingest<br/>data/corpus/*.md → chunk → injection check"]
+        SECRETS[("secrets/ · gitignored<br/>dev CA + per-service certs<br/>API keys · client secret<br/>made by make secrets")]
+        YOU --> AGENT
+        YOU --> INGEST
+    end
+
+    %% ---------- compose ----------
+    subgraph COMPOSE["Docker Compose project agentic-demo · every container non-root, read-only, no capabilities"]
+        subgraph NET_DEFAULT["network default · outbound NAT off: no internet"]
+            direction LR
+            KC["keycloak :8443<br/>OAuth 2.0 authorization server<br/>realm incident-triage · client triage-agent<br/>scopes pipelines:read, runbooks:read"]
+            MCP["mcp-server :8000 · FastMCP<br/>OAuth resource server<br/>checks JWT: signature · issuer · audience · expiry · scope<br/>tools: get_pipeline_status (mock), search_runbooks"]
+            PROXY["ollama-proxy :11435 · Caddy<br/>TLS · API key · endpoint allowlist · 2 MB limit"]
+            QDRANT["vector-db :6333 · Qdrant<br/>TLS · API key"]
+            AGENTC["agent container<br/>profile agent · make run-container<br/>same code, service names instead of 127.0.0.1"]
+        end
+        subgraph NET_OLLAMA["network ollama · internal: only the proxy gets in"]
+            OLLAMA["ollama :11434, not published<br/>llama3.2:3b (chat) · nomic-embed-text (embeddings)"]
+        end
+        subgraph NET_DL["network downloads · the only one with internet"]
+            PULL["ollama-pull<br/>one-off: make pull-models<br/>then digests checked against models.lock"]
+        end
+        VMODELS[("volume ollama-models")]
+        VQDRANT[("volume qdrant-data")]
+    end
+
+    NET(("Internet<br/>ollama.com"))
+
+    %% ---------- app layer: one question, in order ----------
+    AGENT -- "1 · token request: client ID + secret<br/>OAuth 2.0 client credentials · https" --> KC
+    KC -. "2 · access token: JWT, 5 min<br/>aud incident-triage-mcp · scopes" .-> AGENT
+    AGENT -- "3 · question + tool list<br/>POST /v1/chat/completions · Bearer API key" --> PROXY
+    AGENT -- "4 · tool call over MCP · Bearer JWT" --> MCP
+    MCP -- "5 · public keys (JWKS)<br/>first call only, then cached" --> KC
+    MCP -- "6 · search_runbooks: embed the query<br/>POST /v1/embeddings · API key" --> PROXY
+    MCP -- "7 · vector search · api-key header" --> QDRANT
+    PROXY -- "allowed calls only · plain http, inside" --> OLLAMA
+    AGENTC -. "same as 1, 3, 4, by service name" .-> MCP
+
+    %% ---------- data loading ----------
+    INGEST -- "embed chunks · API key" --> PROXY
+    INGEST -- "upsert vectors · api-key" --> QDRANT
+
+    %% ---------- infra layer ----------
+    PULL -- "download models" --> NET
+    PULL -- "writes" --> VMODELS
+    VMODELS -. "read-only" .-> OLLAMA
+    QDRANT --- VQDRANT
+    SECRETS -. "mounted read-only at /run/secrets<br/>(ca.key never leaves the host)" .-> COMPOSE
+    SECRETS -. "paths in .env" .-> AGENT
+
+    classDef host fill:#eef6ff,stroke:#4a7ab8
+    classDef auth fill:#fff4e0,stroke:#c98a1b
+    classDef data fill:#eefaf0,stroke:#3c9a52
+    classDef optional stroke-dasharray: 5 5
+    class YOU,AGENT,INGEST,SECRETS host
+    class KC,MCP auth
+    class VMODELS,VQDRANT,QDRANT data
+    class AGENTC,PULL optional
+```
+
+Plain mode (`make start MODE=plain`): no keycloak, no TLS, no API keys, no JWT; arrows 1, 2 and 5
+disappear, the proxy keeps only its endpoint allowlist and size limit.
+
+### Lifetime: what happens when
+
+```mermaid
+flowchart LR
+    S1["make secrets<br/>CA, certs, keys<br/>(renew under 30 days left)"]
+    S2["make up · start order by health checks<br/>ollama → ollama-proxy<br/>vector-db · keycloak (realm imported)<br/>→ mcp-server"]
+    S3["make pull-models<br/>ollama-pull downloads<br/>digests vs models.lock"]
+    S4["make ingest<br/>runbooks → vectors in Qdrant"]
+    S5["make run<br/>first call: token + JWKS fetched<br/>token renewed after 80% (4 of 5 min)"]
+    S6["later<br/>make secrets / secrets-rotate<br/>→ containers recreated on next make up"]
+    S1 --> S2 --> S3 --> S4 --> S5 -.-> S6
+```

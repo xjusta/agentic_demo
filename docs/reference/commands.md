@@ -46,6 +46,8 @@ Installing the tools is [course Part 0](../course/00-prerequisites.md).
 
 In secure mode every arrow is TLS. Who talks to whom, with which credential:
 [request flows](../deep-dives/request-flows.md).
+The full picture (host, networks, volumes, OAuth, start order): the
+[README's architecture section](../../README.md#architecture).
 
 ## Set up and start
 
