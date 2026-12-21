@@ -61,7 +61,7 @@ make run AGENT=prebuilt Q="Why did build-api fail?"
 ```
 
 **What happened:** `create_agent(model, tools, system_prompt=...)` builds the graph from Step
-7.1 for you, in one line. Use it for ordinary agents, and `graph.py` when you need a custom step
+8.1 for you, in one line. Use it for ordinary agents, and `graph.py` when you need a custom step
 such as approval.
 
 ## Step 8.4: Compare all three
@@ -95,7 +95,8 @@ measure comes from how they're built, or from chance.
 **You should see:**
 - **Step 1:** all three call `['get_pipeline_status', 'search_runbooks']`, with differently
   worded answers.
-- **Step 2:** scores between about 5/8 and 8/8 for every agent, changing between runs.
+- **Step 2:** scores between about 5/8 and 8/8 for every agent, changing between runs. Below
+  8/8, `make` ends with `Error 1`, as in [Part 7](07-evals.md#step-71-run-the-evals).
 - **Step 3:** the same kind of answer. The first run builds the agent's image, which takes a
   minute.
 

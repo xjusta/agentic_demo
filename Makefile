@@ -147,7 +147,7 @@ reset:         ## back to a fresh clone: containers, volumes, images, .env, secr
 	@echo "This deletes, for this repo only:"
 	@echo "  - every container and volume (the models: about 2.3 GB to download again; the vector data)"
 	@echo "  - every image it built or pulled, including base images and scanners"
-	@echo "  - .env and .env.bak (your settings), secrets/ (keys, certificates), .venv, reports/, .cache/"
+	@echo "  - .env and .env.bak (your settings), secrets/ (keys, certificates), .venv, reports/, caches"
 	@echo "  - the git hooks (make hooks turns them on again)"
 	@echo "Your code and any changes to tracked files are kept."
 	@[ "$(YES)" = 1 ] || { printf 'Type yes to continue: '; read answer; [ "$$answer" = yes ]; } \
@@ -156,7 +156,7 @@ reset:         ## back to a fresh clone: containers, volumes, images, .env, secr
 		down --volumes --remove-orphans --rmi all
 	-docker image rm $(BASE_IMAGES) $(SYFT) $(GRYPE) $(GITLEAKS) $(HADOLINT) 2>&1 | grep -v "No such image"
 	-[ -x .venv/bin/pre-commit ] && .venv/bin/pre-commit uninstall
-	rm -rf .env .env.bak secrets .venv reports .cache .pytest_cache
+	rm -rf .env .env.bak secrets .venv reports .cache .pytest_cache .ruff_cache
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
 	@echo "Done: this folder is like a fresh clone. Start again with docs/course/01-setup.md (uv sync, then make start)."
 

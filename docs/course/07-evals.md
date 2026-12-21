@@ -16,7 +16,9 @@ make eval AGENT=loop
 
 **You should see:** one `PASS` or `FAIL` line per question, then something like
 `loop: 7/8 passed`. For each failure, it prints which tools were called and what was missing.
-Run it twice: the score can change.
+Run it twice: the score can change. Below 8/8, `make` adds a line like
+`make: *** [Makefile:...: eval] Error 1`: that only means "not every question passed", the same
+way a failing test suite exits with an error. It is not a crash.
 
 ## Step 7.2: Break it on purpose
 

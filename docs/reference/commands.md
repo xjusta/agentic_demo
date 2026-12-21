@@ -270,7 +270,8 @@ volumes**. Generated secrets live in `secrets/` (gitignored).
 `make reset` goes further: back to a freshly cloned folder, so the next `make start` is a
 newcomer's first run (useful to try the course as a new user would). On top of `make clean` it
 deletes every image this repo built or pulled (base images and scanners included), `.env` and
-`.env.bak`, `secrets/`, `.venv`, `reports/`, `.cache/` and the git hooks. It lists all of that
+`.env.bak`, `secrets/`, `.venv`, `reports/`, the caches (`.cache/`, `.pytest_cache/`, `.ruff_cache/`)
+and the git hooks. It lists all of that
 and asks you to type `yes` (`YES=1` skips the question). It keeps your code, Docker, uv and
 Python, and uv's download cache (`uv cache clean` empties that). Then start again at
 [Part 1](../course/01-setup.md).
