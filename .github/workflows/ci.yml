@@ -30,7 +30,33 @@ jobs:
       - name: Secret scan of the git history
         run: make secret-scan
 
+  # Does this PR change anything the images are built or scanned from? A docs-only PR doesn't, and
+  # building every image (about 8 minutes) would scan the same images again. The skip is per job,
+  # not a workflow-level `paths:` filter: a skipped job still reports `supply-chain`, which the
+  # ruleset counts as passed, while a run that never starts leaves the required check missing.
+  images-changed:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 2              # the PR's merge commit and its first parent, the base branch
+          persist-credentials: false
+      - name: Files the images are built or scanned from
+        id: diff
+        run: |
+          git diff --name-only HEAD^1 HEAD | tee changed.txt
+          if grep -qE '^(src/|evals/|compose[^/]*\.yaml$|pyproject\.toml$|uv\.lock$|\.python-version$|\.dockerignore$|\.grype\.yaml$|Makefile$|\.github/workflows/ci\.yml$)' changed.txt
+          then echo "changed=true" >> "$GITHUB_OUTPUT"
+          else echo "changed=false" >> "$GITHUB_OUTPUT"; echo "No image inputs changed: supply-chain is skipped."
+          fi
+
   supply-chain:
+    needs: images-changed
+    # Fail-safe: skip only on a clear "false". If images-changed itself fails, the output is empty
+    # and the scan runs, so a broken check can never wave a PR through unscanned.
+    if: ${{ !cancelled() && needs.images-changed.outputs.changed != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

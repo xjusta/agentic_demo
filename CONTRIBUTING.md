@@ -20,7 +20,8 @@ make lint              # Python lint and format check
 make check-config      # Compose files and Dockerfiles
 ```
 
-CI runs these too, plus the secret scan and the image scan, on every pull request.
+CI runs these too, plus the secret scan and the image scan, on every pull request. The image scan is skipped
+when the PR changes nothing the images are built or scanned from, such as a docs-only PR.
 
 ## Rules of this repo
 
