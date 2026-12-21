@@ -12,7 +12,7 @@ question ──► model ──► did it ask for a tool? ──no──► fina
 
 ## Step 6.1: Read the whole agent
 
-**Do:** open `src/agent/loop.py`. Read `run_agent` from top to bottom. It is about 40 lines, and
+**Do:** open `src/agent/loop.py`. Read `run_agent` from top to bottom. It is about 40 lines of logic, and
 the comments number the steps.
 
 **What happened:** there's no framework. It does these steps:

@@ -24,7 +24,7 @@ part links to it, or when you need to look something up.
 | | [3. Tools](03-tools.md) | functions the model can ask for, and how it sees them | 15 min |
 | | [4. RAG](04-rag.md) | embeddings, chunks, a vector database; add your own runbook | 25 min |
 | | [5. MCP](05-mcp.md) | serving tools over the network | 15 min |
-| **3. The agent** | [6. The agent loop](06-agent-loop.md) | the whole agent in 40 lines, no framework | 20 min |
+| **3. The agent** | [6. The agent loop](06-agent-loop.md) | the whole agent in about 40 lines of logic, no framework | 20 min |
 | | [7. Evals](07-evals.md) | measuring an agent whose answers vary; break it on purpose | 20 min |
 | | [8. LangGraph](08-langgraph.md) | the same agent as a graph; human approval; compare all three | 30 min |
 | **4. Make it safe** | [9. Secure mode](09-secure-mode.md) | TLS, API keys, tokens from Keycloak, scopes | 25 min |

@@ -19,15 +19,18 @@ say `100% GPU`. Go back with `make start GPU=false`.
 1. In `.env`, set `CHAT_MODEL=qwen3:8b` (or another tool-capable model from
    https://ollama.com/library).
 2. `make pull-models`. It downloads the model, then reports it as `NOT PINNED`, because it isn't
-   in `models.lock`. That's on purpose: a model is a dependency, and you review it before you
-   trust it.
+   in `models.lock`, and `make` ends with `Error 1`. That's on purpose: a model is a dependency,
+   and you review it before you trust it.
 3. `make pin-models` records it, then `make eval AGENT=loop` compares it with the default.
 
-A bigger model needs more memory. Raise `OLLAMA_MEM_LIMIT` in `.env` (default `8g`), then run
-`make up`.
+A bigger model needs more disk and memory. `qwen3:8b` is about 5 GB on top of the 6 GB from
+[Part 0](00-prerequisites.md), and it may need more than the default `OLLAMA_MEM_LIMIT` (`8g`):
+raise it in `.env`, then run `make up`. With only 8 GB for Docker (or for WSL), stay with a
+smaller model.
 
 To go back, set `CHAT_MODEL=llama3.2:3b` again, and run `git restore models.lock` if you
-pinned.
+pinned. The model stays on disk until you remove it:
+`docker compose exec ollama ollama rm qwen3:8b`.
 
 > **At work:** GPUs live on dedicated nodes (in Kubernetes, with NVIDIA's device plugin), and
 > serving many users at once is vLLM's job, not Ollama's. Choose a model by its eval score and

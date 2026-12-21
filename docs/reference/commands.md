@@ -46,6 +46,8 @@ Installing the tools is [course Part 0](../course/00-prerequisites.md).
 
 In secure mode every arrow is TLS. Who talks to whom, with which credential:
 [request flows](../deep-dives/request-flows.md).
+The full picture (host, networks, volumes, OAuth, start order): the
+[README's architecture section](../../README.md#architecture).
 
 ## Set up and start
 
@@ -270,7 +272,8 @@ volumes**. Generated secrets live in `secrets/` (gitignored).
 `make reset` goes further: back to a freshly cloned folder, so the next `make start` is a
 newcomer's first run (useful to try the course as a new user would). On top of `make clean` it
 deletes every image this repo built or pulled (base images and scanners included), `.env` and
-`.env.bak`, `secrets/`, `.venv`, `reports/`, `.cache/` and the git hooks. It lists all of that
+`.env.bak`, `secrets/`, `.venv`, `reports/`, the caches (`.cache/`, `.pytest_cache/`, `.ruff_cache/`)
+and the git hooks. It lists all of that
 and asks you to type `yes` (`YES=1` skips the question). It keeps your code, Docker, uv and
 Python, and uv's download cache (`uv cache clean` empties that). Then start again at
 [Part 1](../course/01-setup.md).
