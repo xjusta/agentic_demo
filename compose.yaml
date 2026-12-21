@@ -6,7 +6,7 @@
 # This file alone is plain mode. The default adds compose.secure.yaml (TLS, API key, Keycloak
 # tokens), selected by COMPOSE_FILE in .env; see docs/deep-dives/security.md.
 
-name: agentic-ai-local
+name: agentic-demo
 
 # Applied to every service below (`<<: *hardening`); compose.secure.yaml repeats it for Keycloak.
 x-hardening: &hardening
@@ -64,7 +64,7 @@ services:
     <<: *hardening
     profiles: ["tools"]                      # never started by `make up`
     build: ./src/ollama
-    image: agentic-ai-local-ollama           # the same image as the ollama service
+    image: agentic-demo-ollama           # the same image as the ollama service
     user: "1000:1000"
     read_only: true
     tmpfs: [/tmp]
