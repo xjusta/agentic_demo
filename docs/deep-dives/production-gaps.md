@@ -70,7 +70,7 @@ config validation, and a CI workflow. Still open (details in [security.md](secur
   key, which does not expire), and mutual TLS between the proxy and its clients.
 - Accepted scan findings in the Ollama binary, Keycloak's Java, orjson and Debian's perl-base (`.grype.yaml`, review by 2027-03-16).
 - **CI is not a required check.** `.github/workflows/ci.yml` runs the tests, `make check-config`,
-  `make secret-scan` and `make sbom`/`make scan` on every push. Branch protection that requires
+  `make secret-scan` and `make sbom`/`make scan` on every pull request and every push to `main`. Branch protection that requires
   it before merging is up to whoever runs a fork ([roadmap](../../ROADMAP.md), item 3).
 - **The checks are not enforced on merge or push.** The pre-commit hook fires only on `git
   commit`, and only in a clone where `make hooks` was run (`pre-commit install` writes

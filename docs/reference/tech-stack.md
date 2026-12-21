@@ -69,7 +69,7 @@ Also in this folder: [commands](commands.md), [troubleshooting](troubleshooting.
 | **hadolint** 2.15.1 | a linter for Dockerfiles | flags risky or sloppy Dockerfile lines | `make check-config`; [Part 11](../course/11-tests-and-supply-chain.md) | the same, or Checkov |
 | **Syft** 1.52.0 | lists everything inside an image: an SBOM (software bill of materials) | writes one SBOM per image to `reports/` | `make sbom`; [Part 11](../course/11-tests-and-supply-chain.md) | the same, or Trivy, or your registry's built-in scanning |
 | **Grype** 0.119.0 | a vulnerability scanner: checks an SBOM against known CVEs | fails on Critical findings; accepted ones, each with a reason, are in `.grype.yaml` | `make scan`; [Part 11](../course/11-tests-and-supply-chain.md), [security, section 5](../deep-dives/security.md#5-supply-chain-sboms-cve-scan-and-accepted-findings) | Trivy, Snyk, Dependabot, your registry's scanner |
-| **GitHub Actions** | GitHub's CI service | runs the tests, checks and scans on every push | `.github/workflows/ci.yml`; [Part 11](../course/11-tests-and-supply-chain.md) | GitLab CI, Jenkins, Azure Pipelines |
+| **GitHub Actions** | GitHub's CI service | runs the tests, checks and scans on every pull request and every push to `main` | `.github/workflows/ci.yml`; [Part 11](../course/11-tests-and-supply-chain.md) | GitLab CI, Jenkins, Azure Pipelines |
 
 Why Syft and Grype rather than Trivy, the most common choice: Trivy's release pipeline was
 compromised in March 2026 ([security](../deep-dives/security.md), section 5).

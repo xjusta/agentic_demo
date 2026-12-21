@@ -172,7 +172,7 @@ make sbom && make scan     # SBOM per image to reports/, then a CVE scan (fails 
 ```
 
 None of these needs the stack running. CI (`.github/workflows/ci.yml`) runs the same commands on
-every push and pull request. Accepted scan findings, with reasons and a review date, are in
+every pull request and every push to `main`. Accepted scan findings, with reasons and a review date, are in
 `.grype.yaml` ([security](../deep-dives/security.md), section 5).
 
 ## Every `make` target

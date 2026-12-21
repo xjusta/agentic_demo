@@ -20,7 +20,7 @@ make lint              # Python lint and format check
 make check-config      # Compose files and Dockerfiles
 ```
 
-CI runs these too, plus the secret scan and the image scan, on every push.
+CI runs these too, plus the secret scan and the image scan, on every pull request and every push to `main`.
 
 ## Rules of this repo
 
