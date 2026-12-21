@@ -27,7 +27,7 @@ This is the embeddings half of the same OpenAI-compatible API as in [Part 2](02-
 
 **Do:** open `data/corpus/deploy-failures.md`, then `src/rag/ingest.py`.
 
-**What happened:** `make ingest` did this in [Step 1.2](01-setup.md#step-12-start-everything-in-plain-mode):
+**What happened:** `make ingest` did this in [Step 1.3](01-setup.md#step-13-start-everything-in-plain-mode):
 1. Split each runbook into **chunks**, one per `##` section, each starting with its title.
 2. Turned every chunk into an embedding.
 3. Stored chunk and embedding in **Qdrant**, a **vector database**: a database whose main query

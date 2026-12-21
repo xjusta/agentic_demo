@@ -20,7 +20,35 @@ errors.
 version of every library) and built a virtual environment in `.venv/`. Everyone who runs this
 gets the same versions.
 
-## Step 1.2: Start everything in plain mode
+## Step 1.2: Meet the Makefile
+
+**Why:** every command in this course is `make <something>`. Knowing what `make` does means no
+command is a black box: you can always look up what one runs.
+
+**Do:**
+```
+make
+```
+
+**You should see:** a list of targets, one line each, starting with `help`, `start` and `doctor`.
+A bare `make` only prints this list; it never starts anything.
+
+**What happened:** `make` read the `Makefile` in this folder. A Makefile is a list of named
+recipes, called **targets**: a name, a `##` comment (the line you just saw in the list), then the
+shell commands that run when you type `make <name>`. For example, `make down` runs one command:
+```
+down:          ## stop containers (volumes are kept)
+	$(COMPOSE) down
+```
+`$(COMPOSE)` is a variable, here `docker compose`. Three things to know:
+- **Variables on the command line:** `make start MODE=plain` or `make run Q="..."` sets a
+  variable for that one run. The defaults come from `.env` (next step) and the top of the Makefile.
+- **Targets run other targets:** `make start` runs `up`, `pull-models` and `ingest` for you.
+  Each one also works on its own.
+- **Look before you run:** `make -n down` prints `docker compose down` without running it. Or
+  open the `Makefile`: most targets are a few lines.
+
+## Step 1.3: Start everything in plain mode
 
 **Why:** the repo has two modes. **Plain mode** has no encryption and no logins, so nothing
 gets in your way while you learn how the agent works. You switch to **secure mode** in [Part 9](09-secure-mode.md),
@@ -47,7 +75,7 @@ The first run takes 10 to 30 minutes, mostly downloading. Later runs take second
 `MODE=plain` picked the mode. The other switch, `GPU=true`, comes in [Part 12](12-gpu-and-other-models.md). All the details
 of `make start`: [reference: set up and start](../reference/commands.md#set-up-and-start).
 
-## Step 1.3: Look at what is running
+## Step 1.4: Look at what is running
 
 **Do:**
 ```
@@ -65,7 +93,7 @@ make mode
 | `vector-db` | Qdrant, a database that searches by meaning | [Part 4](04-rag.md) |
 | `mcp-server` | serves the agent's tools over HTTP | [Part 5](05-mcp.md) |
 
-## Step 1.4: Ask your first question
+## Step 1.5: Ask your first question
 
 **Do:**
 ```
