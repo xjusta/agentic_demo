@@ -2,6 +2,13 @@
 
 > **Part 0 of 14** · Stage 1: Get ready · About 20 to 40 min · [All parts](README.md)
 
+> **A quick start, kept small on purpose.** This is a lightweight, fast-track demo: each part
+> shows one idea with the least code and setup that makes it work, so nothing gets in the way
+> while you learn. It is not a production setup: what a real one adds is in
+> [production gaps](../deep-dives/production-gaps.md).
+> The details are in the optional [deep dives](../deep-dives/),
+> and more is coming: see the [roadmap](../../ROADMAP.md).
+
 **Why:** the setup needs Docker, uv, make and git. A missing tool gives a confusing error later,
 so install and check them all before you start. If you already have them, jump to
 [Step 0.6](#step-06-check-everything) and run the checks.
