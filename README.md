@@ -10,6 +10,13 @@ exposed beyond `127.0.0.1`.
 all explained from scratch. You do need basic Docker and Compose, enough Python to read a
 function, and everyday DevOps (CI pipelines, deployments).
 
+> **A quick start, kept small on purpose.** This is a lightweight, fast-track demo: each part
+> shows one idea with the least code and setup that makes it work, so nothing gets in the way
+> while you learn. It is not a production setup: what a real one adds is in
+> [production gaps](docs/deep-dives/production-gaps.md).
+> The details are in the optional [deep dives](docs/deep-dives/),
+> and more is coming: see the [roadmap](ROADMAP.md).
+
 ## ▶ Start here: [Part 0, Install the tools](docs/course/00-prerequisites.md)
 
 Then follow the **Next →** link at the bottom of each part. That's the whole path.
