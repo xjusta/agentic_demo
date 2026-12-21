@@ -33,8 +33,8 @@ clone first runs the checks listed in `.pre-commit-config.yaml`: here gitleaks, 
 staged, and ruff, which tidies the Python you changed (if it changed something, look, `git add`
 and commit again). A false positive (a fake value in a test) gets a `gitleaks:allow` comment on that line,
 with a reason; `git commit -n` skips the hooks, only as a last resort. CI
-(`.github/workflows/ci.yml`) runs the same commands on every push, so a skipped hook is caught
-there.
+(`.github/workflows/ci.yml`) runs the same commands on every pull request, so a skipped hook is
+caught there.
 Accepted findings, each with a reason, are in `.grype.yaml`. The AI models are checked the same
 way as the images: `models.lock` records the digest of each model, and `make pull-models` fails
 if the weights behind a tag change. [Deep dive: security](../deep-dives/security.md), section 5, explains it.

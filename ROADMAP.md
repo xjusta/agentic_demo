@@ -7,7 +7,7 @@ analysis (everything a real deployment would need, most of it out of scope here)
 the intent: the few items this repo will actually take on, and why.
 
 The theme of this round: **a real pipeline.** Today CI (`.github/workflows/ci.yml`) runs the
-tests, the config checks and the secret scan, and builds and scans every image, on every push.
+tests, the config checks and the secret scan, and builds and scans every image, on every pull request that changes what the images are built from.
 But the images are thrown away with the CI machine, the scan reports too, a failing run does not
 stop a merge, and nothing checks that a prompt change keeps the agent's answers good. At work,
 a pipeline ends with a tested, scanned, signed image in a registry; this round gets there.
