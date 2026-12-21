@@ -1,11 +1,11 @@
-# Runs on every pull request and every push to main: tests, lint, config validation, secret scan, CVE scan.
+# Runs on every pull request (opened, and every push to its branch): tests, lint, config validation, secret scan, CVE scan.
 # Each step is a make target you can run locally first. Third-party actions are pinned by commit
 # SHA (tags can be moved; see docs/deep-dives/security.md, "Why not Trivy"), and the job gets read-only access.
 name: ci
 
+# Only on pull requests: the ruleset requires a branch to be up to date with main before merging,
+# so the PR run already tests exactly what lands on main, and a run on push would repeat it.
 on:
-  push:
-    branches: [main]  # other branches run through their pull request: one run per push, not two
   pull_request:
 
 permissions:
